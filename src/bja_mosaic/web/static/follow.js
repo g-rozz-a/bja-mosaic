@@ -11,6 +11,23 @@ let wakeLock = null;
 
 document.getElementById("to-edit").href = `/editor?id=${id}`;
 
+// The row's text: plain English or shorthand, with the heading and switch always in view.
+let words = "plain";
+let wordsRow = null;
+function showWords(r) {
+  const plain = words === "plain";
+  document.getElementById("w-plain").setAttribute("aria-pressed", String(plain));
+  document.getElementById("w-short").setAttribute("aria-pressed", String(!plain));
+  document.getElementById("row-words-title").textContent = plain ? "This row in plain English" : "This row in shorthand";
+  document.getElementById("row-words").textContent = plain ? r.plain : r.text;
+}
+for (const [btn, w] of [["w-plain", "plain"], ["w-short", "short"]]) {
+  document.getElementById(btn).addEventListener("click", () => {
+    words = w;
+    showWords(pattern.rows[row - 1]);
+  });
+}
+
 function show() {
   const total = pattern.rows.length;
   row = Math.min(Math.max(1, row), total);
@@ -22,10 +39,10 @@ function show() {
   const leftHanded = project.settings.left_handed;
   document.getElementById("row-dir").textContent =
     row === 1 ? "Foundation row" : `Right side facing · work ${leftHanded ? "left to right →" : "← right to left"}`;
-  document.getElementById("row-text").textContent = r.text;
   document.getElementById("jump").value = String(row);
 
-  document.getElementById("row-plain").textContent = r.plain;
+  if (row !== wordsRow) { words = "plain"; wordsRow = row; } // each row starts in plain English
+  showWords(r);
   const chips = document.getElementById("chips");
   chips.replaceChildren(...r.steps.map((st, i) => {
     const cls = ["chip", st.kind === "mdc" ? "mdc" : "", st.kind === "anch-dc" ? "anch" : "",

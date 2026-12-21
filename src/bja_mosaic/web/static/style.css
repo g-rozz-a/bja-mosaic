@@ -145,6 +145,11 @@ fieldset.yarns legend .hint { display: block; }
 .follow-row .swatch { width: 1.6rem; height: 1.6rem; border-radius: 6px; }
 .follow-dir { font-size: 1.2rem; color: var(--muted); }
 .follow-text { font-size: 1.35rem; line-height: 1.65; }
+.row-words { margin-top: 1rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.row-words .written-head { padding: .6rem .9rem; background: var(--card); border-radius: 10px 10px 0 0; }
+.row-words .written-head h3 { margin: 0; font-size: 1.15rem; }
+.row-words-body { max-height: 16rem; overflow: auto; padding: 0 .9rem; }
+.row-words-body .follow-text { margin: .7rem 0; }
 .chips { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1.1rem 0; }
 .chip {
   font-size: 1.25rem; padding: .65rem 1rem; border-radius: 999px; border: 2px solid var(--accent);
