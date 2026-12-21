@@ -172,6 +172,7 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         text_position: Annotated[str, Form()] = "bottom",
         text_colour: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
         text_box: Annotated[int, Form(ge=0, le=10)] = 0,
+        text_placement: Annotated[str, Form(pattern="^(band|overlay)$")] = "band",
     ):
         data = photo.file.read(MAX_UPLOAD_BYTES + 1)
         if len(data) > MAX_UPLOAD_BYTES:
@@ -182,7 +183,8 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         texts = ()
         if text and text.strip():
             texts = (TextOverlay(text.strip().replace("\\n", "\n"), height_rows=text_height,
-                                 position=text_position, colour=text_colour, box=text_box),)
+                                 position=text_position, colour=text_colour, box=text_box,
+                                 placement=text_placement),)
         try:
             opts = PhotoOptions(width=width, rows=rows, gauge=gauge, threshold=threshold,
                                 light_colour=light, technique=technique, texts=texts)

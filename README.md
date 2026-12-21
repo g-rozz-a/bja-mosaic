@@ -22,8 +22,11 @@ Step 2, photo and text to chart:
   threshold.
 - The background (whatever fills most of the picture's edge) becomes Colour A, since row 1
   is always Colour A. One row is added if needed so the top row matches the background.
-- Lettering uses a built-in 5x7 block font at any whole-number scale, with a position or
-  exact x/y, a colour, and an optional solid box behind it.
+- Lettering uses a built-in 5x7 block font at any whole-number scale. By default it goes in
+  its own band of new rows (top, bottom or middle). The band is plain background, with letters
+  in the contrasting colour, and has an even number of rows so the picture is not disturbed.
+  It can also be drawn over the picture, at a position or exact x/y with an optional solid
+  box behind it.
 - A "make it crochetable" pass fixes each column with a small dynamic program, changing as
   few squares as possible. Squares near the light/dark threshold are cheapest to change, and
   lettering is the most expensive. The preview marks every changed square.

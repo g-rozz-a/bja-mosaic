@@ -60,7 +60,11 @@ class TextOverlay:
     """'A', 'B', or 'auto' (the opposite of whatever is mostly behind the text)."""
 
     box: int = 0
-    """If more than 0, put a solid box of the other colour this many stitches around the text."""
+    """Overlay only: a solid box of the other colour this many stitches around the text."""
+
+    placement: str = "band"
+    """'band' (recommended): add new rows of plain background for the text, so it never mixes
+    with the picture. 'overlay': draw the text on top of the picture."""
 
 
 @dataclass(frozen=True)
@@ -190,9 +194,71 @@ def _place_text(t: TextOverlay, grid_w: int, grid_h: int, tw: int, th: int) -> t
     return x, y
 
 
-def _stamp_text(colours: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tuple[int, int, int, int]:
+def _ink(t: TextOverlay) -> np.ndarray:
     scale = max(1, t.height_rows // font5x7.GLYPH_HEIGHT)
-    ink = np.array(font5x7.render(t.text, scale=scale, spacing=1, line_gap=2), dtype=bool)
+    return np.array(font5x7.render(t.text, scale=scale, spacing=1, line_gap=2), dtype=bool)
+
+
+def _add_text_band(
+    colours: np.ndarray, weights: np.ndarray, t: TextOverlay
+) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int]]:
+    """Insert new rows holding only the text, in the background colour around it.
+
+    The band has an even number of rows, so every picture row keeps its colour
+    parity and the picture is not disturbed.
+    """
+    if t.position not in ANCHORS:
+        raise ValueError(f"position must be one of {', '.join(ANCHORS)}")
+    ink = _ink(t)
+    th, tw = ink.shape
+    grid_h, grid_w = colours.shape
+    pad = t.margin
+    if tw + 2 * pad > grid_w:
+        raise ValueError(
+            f"the text {t.text!r} needs {tw + 2 * pad} stitches across and the chart is only "
+            f"{grid_w} wide; make the letters smaller, use fewer letters, or make the chart wider"
+        )
+
+    if t.y is not None:
+        at = max(0, min(grid_h, t.y))
+    elif "top" in t.position:
+        at = 0
+    elif "bottom" in t.position:
+        at = grid_h
+    else:
+        at = grid_h // 2
+
+    # Background for the band: the colour that fills the picture rows next to it.
+    near = colours[max(0, at - 3):at + 3]
+    if t.colour in ("A", "B"):
+        ink_colour = 0 if t.colour == "A" else 1
+    elif t.colour == "auto":
+        ink_colour = 1 - int(round(near.mean()))
+    else:
+        raise ValueError("text colour must be 'A', 'B' or 'auto'")
+    bg = 1 - ink_colour
+
+    band_h = th + 2 * pad
+    band_h += band_h % 2  # keep the rows above and below on the same colour parity
+    if t.x is not None:
+        x = max(0, min(grid_w - tw, t.x))
+    elif "left" in t.position:
+        x = pad
+    elif "right" in t.position:
+        x = grid_w - tw - pad
+    else:
+        x = (grid_w - tw) // 2
+    band = np.full((band_h, grid_w), bg, dtype=colours.dtype)
+    band[pad:pad + th, x:x + tw][ink] = ink_colour
+    band_w = np.full((band_h, grid_w), TEXT_WEIGHT)
+
+    colours = np.concatenate([colours[:at], band, colours[at:]])
+    weights = np.concatenate([weights[:at], band_w, weights[at:]])
+    return colours, weights, (x, at + pad, tw, th)
+
+
+def _stamp_text(colours: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tuple[int, int, int, int]:
+    ink = _ink(t)
     th, tw = ink.shape
     grid_h, grid_w = colours.shape
     x, y = _place_text(t, grid_w, grid_h, tw, th)
@@ -302,7 +368,29 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
     # Squares close to the threshold are cheap to change; clear-cut ones cost more.
     weights = 1.0 + np.abs(lum.astype(float) - thr) / 16.0
 
-    boxes = tuple(_stamp_text(colours, weights, t) for t in opts.texts)
+    boxes = []
+    band_at_top = False
+    for t in opts.texts:
+        if t.placement == "band":
+            old_h = colours.shape[0]
+            colours, weights, box = _add_text_band(colours, weights, t)
+            added, at = colours.shape[0] - old_h, box[1] - t.margin
+            band_at_top = band_at_top or at == 0
+            # text placed earlier that sits below the new band moves down with it
+            boxes = [(bx, by + added if by >= at else by, bw, bh) for bx, by, bw, bh in boxes]
+        elif t.placement == "overlay":
+            box = _stamp_text(colours, weights, t)
+        else:
+            raise ValueError("text placement must be 'band' or 'overlay'")
+        boxes.append(box)
+    boxes = tuple(boxes)
+
+    # The top row can only show its own colour. If a band at the top put the
+    # wrong colour there, repeat that row once so the parity lines up.
+    if band_at_top and round(colours[0].mean()) != (colours.shape[0] - 1) % 2 and colours.shape[0] < MAX_ROWS:
+        colours = np.concatenate([colours[:1], colours])
+        weights = np.concatenate([weights[:1], weights])
+        boxes = tuple((bx, by + 1, bw, bh) for bx, by, bw, bh in boxes)
 
     target_bf = colours[::-1]
     fixed_bf = make_crochetable(target_bf, weights[::-1], opts.technique)

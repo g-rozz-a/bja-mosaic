@@ -148,7 +148,8 @@ def test_from_photo_with_text(signed_in):
     r = signed_in.post(
         "/api/projects/from-photo",
         files={"photo": ("pic.png", photo_bytes(), "image/png")},
-        data={"name": "Moon", "width": "60", "text": "Braden", "text_height": "7", "text_box": "1"},
+        data={"name": "Moon", "width": "60", "text": "Braden", "text_height": "7", "text_box": "1",
+              "text_placement": "overlay"},
         headers=H,
     )
     assert r.status_code == 200, r.text
@@ -175,3 +176,16 @@ def test_pages_load_when_signed_in(signed_in):
     for page in ("/", "/editor", "/follow", "/print"):
         r = signed_in.get(page)
         assert r.status_code == 200 and "<!DOCTYPE html>" in r.text
+
+
+def test_from_photo_text_band_adds_rows(signed_in):
+    common = {"name": "Moon", "width": "60", "rows": "40"}
+    files = {"photo": ("pic.png", photo_bytes(), "image/png")}
+    plain = signed_in.post("/api/projects/from-photo", files=files, data=common, headers=H).json()
+    files = {"photo": ("pic.png", photo_bytes(), "image/png")}
+    band = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                          data={**common, "text": "Braden", "text_height": "7"}).json()
+    assert len(band["project"]["chart"]) > len(plain["project"]["chart"])
+    bad = signed_in.post("/api/projects/from-photo", files={"photo": ("p.png", photo_bytes(), "image/png")},
+                         headers=H, data={**common, "text": "A", "text_placement": "sideways"})
+    assert bad.status_code == 422

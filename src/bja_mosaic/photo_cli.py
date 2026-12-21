@@ -36,7 +36,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--text-height", type=int, default=14, help="letter height in rows (multiples of 7)")
     ap.add_argument("--text-position", choices=ANCHORS, default="bottom")
     ap.add_argument("--text-colour", choices=["A", "B", "auto"], default="auto")
-    ap.add_argument("--text-box", type=int, default=0, help="solid box around the text, in stitches")
+    ap.add_argument("--text-box", type=int, default=0, help="overlay only: solid box around the text, in stitches")
+    ap.add_argument("--text-placement", choices=["band", "overlay"], default="band",
+                    help="band (default): add clean rows for the text; overlay: draw on the picture")
     ap.add_argument("--colours", nargs=2, metavar=("HEX_A", "HEX_B"), default=list(DEFAULT_COLOURS))
     ap.add_argument("--names", nargs=2, metavar=("A", "B"), default=["Colour A", "Colour B"])
     ap.add_argument("--out", type=Path, required=True, help="folder for the results")
@@ -47,7 +49,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.text:
             texts = (TextOverlay(
                 args.text.replace("\\n", "\n"), height_rows=args.text_height, position=args.text_position,
-                colour=args.text_colour, box=args.text_box,
+                colour=args.text_colour, box=args.text_box, placement=args.text_placement,
             ),)
         technique = Technique(args.technique)
         opts = PhotoOptions(

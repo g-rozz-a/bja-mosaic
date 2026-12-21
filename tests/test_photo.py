@@ -120,7 +120,7 @@ def test_explicit_rows_crop_to_fit():
 
 def test_text_is_stamped_where_asked():
     blank = png(Image.new("L", (100, 100), 255))
-    t = TextOverlay("HI", height_rows=7, x=5, y=5, colour="B")
+    t = TextOverlay("HI", height_rows=7, x=5, y=5, colour="B", placement="overlay")
     res = photo_to_chart(blank, PhotoOptions(width=40, rows=40, texts=(t,)))
     top_first = res.target.to_strings()
     assert top_first[5][5:16] == "#...#..###."  # top line of H, 1-stitch gap, top line of I
@@ -131,7 +131,45 @@ def test_text_is_stamped_where_asked():
 def test_text_that_does_not_fit_is_refused():
     blank = png(Image.new("L", (100, 100), 255))
     with pytest.raises(ValueError, match="doesn't fit"):
+        photo_to_chart(blank, PhotoOptions(width=20, texts=(TextOverlay("BOBBIE JO", placement="overlay"),)))
+    with pytest.raises(ValueError, match="only 20 wide"):
         photo_to_chart(blank, PhotoOptions(width=20, texts=(TextOverlay("BOBBIE JO"),)))
+
+
+def busy_photo() -> io.BytesIO:
+    """Vertical stripes: no plain background anywhere in the picture."""
+    img = Image.new("L", (120, 120), 255)
+    d = ImageDraw.Draw(img)
+    for x in range(0, 120, 12):
+        d.rectangle([x, 0, x + 5, 119], fill=0)
+    return png(img)
+
+
+@pytest.mark.parametrize("position", ["bottom", "top", "center"])
+def test_text_band_adds_clean_rows(position):
+    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B"))
+    t = TextOverlay("HI", height_rows=7, position=position, margin=2)
+    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B", texts=(t,)))
+    x, y, w, h = res.text_boxes[0]
+    assert (w, h) == (11, 7)
+    added = res.target.height - plain.target.height
+    assert added in (12, 13)  # 7 text rows + 2 + 2 padding, rounded up to even (+1 parity row at top)
+    rows = res.target.to_strings()
+    band = rows[y - 2:y + h + 2]
+    # outside the letters the band is one solid colour, and the letters are the other
+    letters = {row[c] for row in band[2:2 + h] for c in range(x, x + w)}
+    border = {ch for row in band[:2] + band[-2:] for ch in row} | {row[c] for row in band for c in range(x)}
+    assert len(border) == 1 and letters == {".", "#"}
+    assert check(res.chart) == []
+
+
+def test_text_band_keeps_picture_rows_unchanged():
+    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B"))
+    t = TextOverlay("HI", height_rows=7, position="bottom", margin=2)
+    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B", texts=(t,)))
+    # bottom band: the picture keeps its rows, on the same colour parity, above the band
+    assert res.target.to_strings()[:40] == plain.target.to_strings()
+    assert res.chart.to_strings()[:39] == plain.chart.to_strings()[:39]
 
 
 def test_reversible_rules_hold():
