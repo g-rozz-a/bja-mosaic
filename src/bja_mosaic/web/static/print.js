@@ -2,6 +2,7 @@ import { api, el, param, showError } from "/static/common.js";
 
 const id = param("id");
 document.getElementById("to-edit").href = `/editor?id=${id}`;
+document.getElementById("to-follow").href = `/follow?id=${id}`;
 document.getElementById("print").addEventListener("click", () => window.print());
 
 // Printable area of a US Letter page with the print margins, in CSS pixels (96 per inch).
@@ -295,22 +296,27 @@ function render() {
       pFinish && `Finish every row with ${pFinish}.`,
       pEnd && `${pEnd}.`,
     ].filter(Boolean).join(" ");
-    const body = el("tbody", {}, ...pat.rows.map((r, k) =>
-      el("tr", { class: k % 2 ? "even" : "odd" },
-        el("td", { class: "tick" }, el("span")),
-        el("td", { class: "num", text: `Row ${r.number}` }),
-        el("td", { class: "yarn" }, swatch(colors[k % 2]), r.color),
-        el("td", { text: plainWords ? plainText(r, k) : rowText(r.text) }),
-        el("td", { class: "sts", text: `${r.stitch_count}` }))));
+    // Each row: a heading line, the steps as small "buttons" in working order (as on the
+    // follow-along page), then the row in words underneath.
+    const chipClass = (st) => ["pchip", st.kind === "mdc" ? "mdc" : "", st.kind === "anch-dc" ? "anch" : "",
+      st.kind === "end" ? "end" : ""].join(" ").trim();
+    const rowBlocks = pat.rows.map((r, k) =>
+      el("div", { class: `prow ${k % 2 ? "even" : "odd"}` },
+        el("div", { class: "prow-head" },
+          el("span", { class: "tick" }),
+          el("strong", { class: "num", text: `Row ${r.number}` }),
+          el("span", { class: "yarn" }, swatch(colors[k % 2]), r.color),
+          el("span", { class: "sts", text: `${r.stitch_count} sts` })),
+        el("div", { class: "pchips" }, ...r.steps.map((st) => el("span", { class: chipClass(st), text: st.label }))),
+        el("p", { class: "ptext", text: plainWords ? plainText(r, k) : rowText(r.text) })));
     sheets.push(el("section", { class: "sheet rows-sheet" },
       el("h2", { text: "Row by row" }),
-      el("p", { class: "note", text: "Check off each row as you finish it. Stitch counts include the border stitches." +
+      el("p", { class: "note", text: "Check off each row as you finish it. Stitch counts include the border stitches. " +
+        "The rounded boxes are the steps in the order you work them: pink = mosaic double crochet" +
+        (s.technique === "reversible" ? ", dashed = anchored double crochet" : "") + "." +
         (common && !plainWords ? ` At the end of every row: ${common}` : "") }),
       plainWords ? el("p", { class: "note how-rows", text: plainNote }) : null,
-      el("table", { class: "rows" },
-        el("thead", {}, el("tr", {}, el("th", { text: "✓" }), el("th", { text: "Row" }), el("th", { text: "Yarn" }),
-          el("th", { text: "Instructions" }), el("th", { text: "Sts" }))),
-        body),
+      el("div", { class: "prows" }, ...rowBlocks),
       el("h2", { text: "Finishing" }),
       el("p", { text: pat.finishing }),
       el("p", { class: "footer-note", text: `${project.name} · ${W} × ${H}` })));

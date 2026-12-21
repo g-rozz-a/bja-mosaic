@@ -10,6 +10,7 @@ let saveTimer = null;
 let wakeLock = null;
 
 document.getElementById("to-edit").href = `/editor?id=${id}`;
+document.getElementById("to-print").href = `/print?id=${id}`;
 
 // The row's text: plain English or shorthand, with the heading and switch always in view.
 let words = "plain";
