@@ -26,22 +26,26 @@ from .store import NotFound, ProjectStore
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 SESSION_SECONDS = 30 * 24 * 3600
-PUBLIC_PATHS = {"/login", "/static/style.css"}
+PUBLIC_PATHS = {"/login", "/static/style.css", "/static/logo.png", "/static/login.jpg"}
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 LOGIN_PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mosaic maker: sign in</title><link rel="stylesheet" href="/static/style.css"></head>
-<body class="login"><main class="card narrow">
-<h1>Mosaic maker</h1>
+<title>Tidy Mosaics: sign in</title>
+<link rel="icon" href="/static/logo.png">
+<link rel="stylesheet" href="/static/style.css"></head>
+<body class="login"><div class="login-hero">
+<img class="login-art" src="/static/login.jpg" alt="">
+<main class="card">
+<h1><img class="brand-mark" src="/static/logo.png" alt=""> Tidy Mosaics</h1>
 <p>Enter the access code shown on the computer running the app.</p>
 {error}
 <form method="post" action="/login">
 <label for="code">Access code</label>
 <input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus>
 <button type="submit">Sign in</button>
-</form></main></body></html>"""
+</form></main></div></body></html>"""
 
 
 def photo_options(
@@ -101,7 +105,7 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
     sessions = Sessions(SESSION_SECONDS)
     limiter = LoginLimiter()
 
-    app = FastAPI(title="bja-mosaic", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Tidy Mosaics", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.access_code = code
 
     # ----- middleware: headers, size limit, same-origin checks, sign-in --------------

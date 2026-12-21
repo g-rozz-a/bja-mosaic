@@ -270,7 +270,7 @@ async function start() {
   project = await api(`/api/projects/${id}`);
   grid = project.chart.map((r) => r.split(""));
   document.getElementById("name").value = project.name;
-  document.title = `${project.name} · Mosaic maker`;
+  document.title = `${project.name} · Tidy Mosaics`;
   const stored = sessionStorage.getItem(`before-${id}`);
   if (stored) {
     beforeInfo = JSON.parse(stored);

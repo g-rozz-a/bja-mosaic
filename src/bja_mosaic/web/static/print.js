@@ -198,6 +198,7 @@ function render() {
   const problems = pat.ok ? null : el("p", { class: "error",
     text: `Note: ${pat.problems.length} square(s) can't be crocheted as drawn. Fix them in the editor before you start.` });
   sheets.push(el("section", { class: "sheet cover" },
+    el("p", { class: "brand-line" }, el("img", { src: "/static/logo.png", alt: "" }), "Tidy Mosaics"),
     el("p", { class: "subtitle", text: tech + " · crochet pattern" }),
     el("h1", { text: project.name }),
     problems,
@@ -319,7 +320,7 @@ function render() {
       el("div", { class: "prows" }, ...rowBlocks),
       el("h2", { text: "Finishing" }),
       el("p", { text: pat.finishing }),
-      el("p", { class: "footer-note", text: `${project.name} · ${W} × ${H}` })));
+      el("p", { class: "footer-note", text: `Tidy Mosaics · ${project.name} · ${W} × ${H}` })));
   }
   doc.replaceChildren(...sheets);
 }
