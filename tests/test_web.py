@@ -148,7 +148,8 @@ def test_from_photo_with_text(signed_in):
     r = signed_in.post(
         "/api/projects/from-photo",
         files={"photo": ("pic.png", photo_bytes(), "image/png")},
-        data={"name": "Moon", "width": "60", "text": "Braden", "text_height": "7", "text_box": "1"},
+        data={"name": "Moon", "width": "60", "text": "Braden", "text_height": "7", "text_box": "1",
+              "text_placement": "overlay"},
         headers=H,
     )
     assert r.status_code == 200, r.text
@@ -175,3 +176,54 @@ def test_pages_load_when_signed_in(signed_in):
     for page in ("/", "/editor", "/follow", "/print"):
         r = signed_in.get(page)
         assert r.status_code == 200 and "<!DOCTYPE html>" in r.text
+
+
+def test_from_photo_text_band_adds_rows(signed_in):
+    common = {"name": "Moon", "width": "60", "rows": "40"}
+    files = {"photo": ("pic.png", photo_bytes(), "image/png")}
+    plain = signed_in.post("/api/projects/from-photo", files=files, data=common, headers=H).json()
+    files = {"photo": ("pic.png", photo_bytes(), "image/png")}
+    band = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                          data={**common, "text": "Braden", "text_height": "7"}).json()
+    assert len(band["project"]["chart"]) > len(plain["project"]["chart"])
+    bad = signed_in.post("/api/projects/from-photo", files={"photo": ("p.png", photo_bytes(), "image/png")},
+                         headers=H, data={**common, "text": "A", "text_placement": "sideways"})
+    assert bad.status_code == 422
+
+
+def colour_photo_bytes() -> bytes:
+    img = Image.new("RGB", (160, 120), (30, 60, 160))
+    ImageDraw.Draw(img).ellipse([40, 20, 120, 100], fill=(250, 200, 40))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_colour_suggestion_endpoint(signed_in):
+    r = signed_in.post("/api/photo/colours", files={"photo": ("p.png", colour_photo_bytes(), "image/png")},
+                       headers=H)
+    assert r.status_code == 200
+    body = r.json()
+    a = [int(body["colour_a"][i:i + 2], 16) for i in (1, 3, 5)]
+    assert a[2] > a[0]  # blue background
+    assert body["contrast"] > 2
+    swapped = signed_in.post("/api/photo/colours", data={"light": "A"}, headers=H,
+                             files={"photo": ("p.png", colour_photo_bytes(), "image/png")}).json()
+    assert swapped["colour_a"] == body["colour_b"]
+    assert signed_in.post("/api/photo/colours", headers=H,
+                          files={"photo": ("x.png", b"junk", "image/png")}).status_code == 400
+
+
+def test_new_project_uses_photo_colours_or_chosen_ones(signed_in):
+    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+    auto = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                          data={"name": "Blue", "width": "40"}).json()
+    assert auto["project"]["settings"]["colour_hex"] == list(auto["suggested_colours"])
+    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+    chosen = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                            data={"name": "Mine", "width": "40", "colour_a": "#112233", "colour_b": "#ffeedd"}).json()
+    assert chosen["project"]["settings"]["colour_hex"] == ["#112233", "#ffeedd"]
+    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+    bad = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                         data={"name": "Bad", "width": "40", "colour_a": "red", "colour_b": "#ffeedd"})
+    assert bad.status_code == 422

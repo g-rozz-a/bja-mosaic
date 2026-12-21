@@ -1,44 +1,285 @@
-import { api, drawChart, el, param, showError } from "/static/common.js";
+import { api, el, param, showError } from "/static/common.js";
 
 const id = param("id");
 document.getElementById("to-edit").href = `/editor?id=${id}`;
 document.getElementById("print").addEventListener("click", () => window.print());
 
-function chartImage(rows, colours) {
+const SIZES = {
+  large: { cols: 30, rows: 40, cell: 20 },
+  medium: { cols: 40, rows: 50, cell: 16 },
+  small: { cols: 60, rows: 80, cell: 10 },
+};
+
+let project = null;
+let pat = null;
+
+// Text colour that reads on a given swatch.
+function inkOn(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
+}
+
+function swatch(hex, size) {
+  const s = el("span", { class: "swatch" });
+  s.style.background = hex;
+  if (size) { s.style.width = size; s.style.height = size; }
+  return s;
+}
+
+// Draw part of the chart (front view incl. border stitches) with numbers on all four sides.
+// rFrom..rTo are 1-based row numbers from the bottom; cFrom..cTo are stitch numbers in
+// working order (stitch 1 = first stitch worked).
+function drawSection(front, colours, cell, rFrom, rTo, cFrom, cTo, leftHanded) {
+  const H = front.length;
+  const W = front[0].length;
+  const nRows = rTo - rFrom + 1;
+  const nCols = cTo - cFrom + 1;
+  const m = Math.max(26, cell + 10); // margin for numbers
   const canvas = document.createElement("canvas");
-  const cell = Math.max(3, Math.min(12, Math.floor(700 / rows[0].length)));
-  drawChart(canvas, rows, colours, { cell, numbers: true });
+  const scale = 2; // crisp when printed
+  canvas.width = (nCols * cell + 2 * m) * scale;
+  canvas.height = (nRows * cell + 2 * m) * scale;
+  const g = canvas.getContext("2d");
+  g.scale(scale, scale);
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  // stitch number -> chart column (0-based from the left)
+  const colOf = (st) => (leftHanded ? st - 1 : W - st);
+  for (let i = 0; i < nRows; i++) {
+    const rowNo = rTo - i;
+    const line = front[H - rowNo];
+    for (let j = 0; j < nCols; j++) {
+      const st = leftHanded ? cFrom + j : cTo - j;
+      g.fillStyle = line[colOf(st)] === "#" ? colours[1] : colours[0];
+      g.fillRect(m + j * cell, m + i * cell, cell, cell);
+    }
+  }
+  // grid
+  for (let j = 0; j <= nCols; j++) {
+    const st = leftHanded ? cFrom + j - 1 : cTo - j + 1;
+    const major = (st % 10 === 0 && !leftHanded) || ((st) % 10 === 0 && leftHanded);
+    g.strokeStyle = major ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.25)";
+    g.lineWidth = major ? 1.2 : .6;
+    g.beginPath(); g.moveTo(m + j * cell, m); g.lineTo(m + j * cell, m + nRows * cell); g.stroke();
+  }
+  for (let i = 0; i <= nRows; i++) {
+    const rowNo = rTo - i;
+    const major = rowNo % 10 === 0;
+    g.strokeStyle = major ? "rgba(0,0,0,.75)" : "rgba(0,0,0,.25)";
+    g.lineWidth = major ? 1.2 : .6;
+    g.beginPath(); g.moveTo(m, m + i * cell); g.lineTo(m + nCols * cell, m + i * cell); g.stroke();
+  }
+  g.strokeStyle = "#000"; g.lineWidth = 1.5;
+  g.strokeRect(m, m, nCols * cell, nRows * cell);
+  // numbers
+  const fs = Math.max(8, Math.min(12, cell - 4));
+  g.fillStyle = "#222";
+  g.font = `${fs}px system-ui, sans-serif`;
+  g.textBaseline = "middle";
+  for (let i = 0; i < nRows; i++) {
+    const rowNo = rTo - i;
+    if (rowNo % 5 !== 0 && rowNo !== rFrom && rowNo !== rTo && cell < 14) continue;
+    g.font = `${rowNo % 10 === 0 ? "bold " : ""}${fs}px system-ui, sans-serif`;
+    const y = m + i * cell + cell / 2;
+    g.textAlign = "right"; g.fillText(String(rowNo), m - 4, y);
+    g.textAlign = "left"; g.fillText(String(rowNo), m + nCols * cell + 4, y);
+  }
+  for (let j = 0; j < nCols; j++) {
+    const st = leftHanded ? cFrom + j : cTo - j;
+    if (st % 5 !== 0 && st !== cFrom && st !== cTo) continue;
+    g.font = `${st % 10 === 0 ? "bold " : ""}${fs}px system-ui, sans-serif`;
+    const x = m + j * cell + cell / 2;
+    g.textAlign = "center";
+    g.fillText(String(st), x, m - fs / 2 - 3);
+    g.fillText(String(st), x, m + nRows * cell + fs / 2 + 4);
+  }
   return canvas.toDataURL("image/png");
 }
 
-async function start() {
-  const project = await api(`/api/projects/${id}`);
-  const pat = await api(`/api/projects/${id}/pattern`);
+// Whole chart, small, with the section grid drawn on top.
+function drawOverview(front, colours, sections, leftHanded, maxW = 620, maxH = 720) {
+  const H = front.length;
+  const W = front[0].length;
+  const cell = Math.max(1, Math.min(maxW / W, maxH / H));
+  const canvas = document.createElement("canvas");
+  const scale = 2;
+  canvas.width = Math.ceil(W * cell * scale);
+  canvas.height = Math.ceil(H * cell * scale);
+  const g = canvas.getContext("2d");
+  g.scale(scale, scale);
+  for (let i = 0; i < H; i++) {
+    for (let c = 0; c < W; c++) {
+      g.fillStyle = front[i][c] === "#" ? colours[1] : colours[0];
+      g.fillRect(c * cell, i * cell, cell + .5, cell + .5);
+    }
+  }
+  if (sections) {
+    for (const s of sections) {
+      const x0 = leftHanded ? (s.cFrom - 1) * cell : (W - s.cTo) * cell;
+      const y0 = (H - s.rTo) * cell;
+      const w = (s.cTo - s.cFrom + 1) * cell;
+      const h = (s.rTo - s.rFrom + 1) * cell;
+      g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(x0, y0, w, h);
+      g.strokeStyle = "#d81b78"; g.lineWidth = 1.5; g.strokeRect(x0, y0, w, h);
+      const label = String(s.n);
+      g.font = "bold 14px system-ui, sans-serif";
+      g.textAlign = "center"; g.textBaseline = "middle";
+      const tw = g.measureText(label).width + 10;
+      g.fillStyle = "rgba(255,255,255,.9)";
+      g.fillRect(x0 + w / 2 - tw / 2, y0 + h / 2 - 10, tw, 20);
+      g.fillStyle = "#111";
+      g.fillText(label, x0 + w / 2, y0 + h / 2 + 1);
+    }
+  }
+  return canvas.toDataURL("image/png");
+}
+
+function sectionsFor(H, W, size) {
+  const out = [];
+  let n = 1;
+  for (let r = 1; r <= H; r += size.rows) {
+    for (let c = 1; c <= W; c += size.cols) {
+      out.push({ n: n++, rFrom: r, rTo: Math.min(H, r + size.rows - 1), cFrom: c, cTo: Math.min(W, c + size.cols - 1) });
+    }
+  }
+  return out;
+}
+
+function render() {
   const s = project.settings;
-  document.title = `${project.name} · pattern`;
-  document.getElementById("title").textContent = project.name;
-  const width = pat.front[0].length;
-  document.getElementById("summary").textContent =
-    `${width} stitches (including ${s.edge_stitches} edge stitch${s.edge_stitches > 1 ? "es" : ""} each side) × ` +
-    `${pat.rows.length} rows. ${s.colour_names[0]} on odd rows, ${s.colour_names[1]} on even rows. ` +
-    `${s.technique === "reversible" ? "Reversible" : "Standard"} overlay mosaic.`;
-  if (!pat.ok) {
-    const p = document.getElementById("problems");
-    p.hidden = false;
-    p.textContent = `Warning: ${pat.problems.length} square(s) can't be crocheted as drawn. Fix them in the editor before you start.`;
+  const colours = s.colour_hex;
+  const names = s.colour_names;
+  const front = pat.front;
+  const H = front.length;
+  const W = front[0].length;
+  const size = SIZES[document.getElementById("o-size").value];
+  const sections = sectionsFor(H, W, size);
+  const lefty = s.left_handed;
+  const tech = s.technique === "reversible" ? "Reversible overlay mosaic" : "Overlay mosaic";
+  const doc = document.getElementById("doc");
+  const sheets = [];
+
+  // ----- cover -----
+  const yarnCard = (i) => {
+    const chipEl = el("div", { class: "chip-colour" });
+    chipEl.style.background = colours[i];
+    const rowsCount = pat.rows.filter((r, k) => k % 2 === i).length;
+    return el("div", { class: "yarn-card" }, chipEl,
+      el("div", { class: "label" },
+        el("strong", { text: names[i] }),
+        `${i === 0 ? "Background" : "Design"} · ${i === 0 ? "odd" : "even"} rows (${rowsCount}) · ${colours[i]}`));
+  };
+  const facts = [
+    ["Technique", tech + (s.technique === "reversible" ? " (the back shows the design too)" : "")],
+    ["Size", `${W} stitches × ${H} rows (${s.edge_stitches} border stitch${s.edge_stitches > 1 ? "es" : ""} each side)`],
+    ["Row 1", s.foundation === "fsc" ? "Foundation single crochet" : "Starting chain, then single crochet"],
+    ["Each row", s.row_method === "continuous" ? "Right side facing, yarn carried back (no cutting)" : "Right side facing, cut the yarn at the end"],
+    ["Direction", lefty ? "Left to right (left-handed)" : "Right to left"],
+    ["Tails", { fringe: "Left as fringe", border: "Hidden in a border", weave: "Woven in" }[s.finishing]],
+    ["Terms", "US crochet terms"],
+  ];
+  const problems = pat.ok ? null : el("p", { class: "error",
+    text: `Note: ${pat.problems.length} square(s) can't be crocheted as drawn. Fix them in the editor before you start.` });
+  sheets.push(el("section", { class: "sheet" },
+    el("p", { class: "subtitle", text: tech + " · crochet pattern" }),
+    el("h1", { text: project.name }),
+    problems,
+    el("div", { class: "cover-grid" },
+      el("div", { class: "cover-chart" }, el("img", { src: drawOverview(front, colours, null, lefty, 520, 640), alt: "The finished design" })),
+      el("div", {},
+        el("h2", { text: "Yarn" }),
+        el("div", { class: "yarn-cards" }, yarnCard(0), yarnCard(1)),
+        el("h2", { text: "At a glance" }),
+        el("table", { class: "facts" }, el("tbody", {}, ...facts.map(([k, v]) => el("tr", {}, el("th", { text: k }), el("td", { text: v }))))),
+        el("h2", { text: "You'll also need" }),
+        el("ul", {},
+          el("li", { text: "A crochet hook in the size your yarn label recommends" }),
+          el("li", { text: "A yarn needle and scissors" }),
+          el("li", { text: "Stitch markers (optional), to mark every 10th stitch" })))),
+  ));
+
+  // ----- before you start -----
+  if (document.getElementById("o-guide").checked) {
+    sheets.push(el("section", { class: "sheet" },
+      el("h2", { text: "Before you start" }),
+      el("ul", {}, ...pat.notes.map((n) => el("li", { text: n }))),
+      el("h2", { text: "Abbreviations (US terms)" }),
+      el("dl", { class: "abbr" }, ...Object.entries(pat.abbreviations).flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])),
+      el("h2", { text: "Stitch guide" }),
+      el("dl", { class: "guide" }, ...Object.entries(pat.stitch_guide).flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])),
+    ));
   }
-  document.getElementById("notes").replaceChildren(...pat.notes.map((n) => el("li", { text: n })));
-  document.getElementById("abbr").replaceChildren(...Object.entries(pat.abbreviations).map(([k, v]) =>
-    el("li", {}, el("strong", { text: k }), `: ${v}`)));
-  document.getElementById("guide").replaceChildren(...Object.entries(pat.stitch_guide).map(([k, v]) =>
-    el("li", {}, el("strong", { text: k }), `: ${v}`)));
-  document.getElementById("front").src = chartImage(pat.front, s.colour_hex);
+
+  // ----- chart -----
+  const legend = el("div", { class: "legend" },
+    el("span", {}, swatch(colours[0], ".2in"), ` ${names[0]}`),
+    el("span", {}, swatch(colours[1], ".2in"), ` ${names[1]}`),
+    el("span", { text: "Each square is one stitch. Row 1 is at the bottom." }),
+    el("span", { text: `Stitch 1 is the first stitch of every row (on the ${lefty ? "left" : "right"}).` }));
+  const chartSheet = el("section", { class: "sheet" },
+    el("h2", { text: "Chart" }), legend,
+    el("img", { class: "chart overview", src: drawOverview(front, colours, document.getElementById("o-sections").checked ? sections : null, lefty), alt: "Whole chart" }));
+  if (document.getElementById("o-sections").checked) {
+    chartSheet.append(el("p", { class: "note", text:
+      `The numbered boxes show the ${sections.length} chart section${sections.length > 1 ? "s" : ""} on the following pages, in the order you'll reach them.` }));
+  }
   if (pat.back) {
-    document.getElementById("back-wrap").hidden = false;
-    document.getElementById("back").src = chartImage(pat.back, s.colour_hex);
+    chartSheet.append(el("h2", { text: "Back (as seen from behind)" }),
+      el("img", { class: "chart back", src: drawOverview(pat.back, colours, null, !lefty, 520, 360), alt: "Back of the work" }));
   }
-  document.getElementById("rows").replaceChildren(...pat.rows.map((r) =>
-    el("li", {}, el("span", { class: "checkbox" }), el("strong", { text: `Row ${r.number} (${r.colour}): ` }), r.text)));
-  document.getElementById("finishing").textContent = pat.finishing;
+  sheets.push(chartSheet);
+
+  if (document.getElementById("o-sections").checked) {
+    for (const sec of sections) {
+      sheets.push(el("section", { class: "sheet section" },
+        el("div", { class: "section-head" },
+          el("h2", { text: `Chart section ${sec.n} of ${sections.length}` }),
+          el("span", { class: "where", text: `Rows ${sec.rFrom}–${sec.rTo} · stitches ${sec.cFrom}–${sec.cTo}` })),
+        el("img", { class: "chart", src: drawSection(front, colours, size.cell, sec.rFrom, sec.rTo, sec.cFrom, sec.cTo, lefty), alt: `Chart section ${sec.n}` })));
+    }
+  }
+
+  // ----- written rows -----
+  if (document.getElementById("o-rows").checked) {
+    // Say the row ending once instead of on every row, and drop the "(N sts)" the table shows anyway.
+    const strip = (t) => t.replace(/\s*\(\d+ sts\)$/, "");
+    const endOf = (t) => { const m = strip(t).match(/(?:Do not fasten off|Fasten off)[^]*$/); return m ? m[0] : ""; };
+    const ends = pat.rows.slice(2, -2).map((r) => endOf(r.text));
+    const common = ends.length && ends.every((e) => e && e === ends[0]) ? ends[0] : "";
+    const rowText = (t) => {
+      let out = strip(t);
+      if (common && out.endsWith(common)) out = out.slice(0, -common.length).trim();
+      return out;
+    };
+    const body = el("tbody", {}, ...pat.rows.map((r, k) =>
+      el("tr", { class: k % 2 ? "even" : "odd" },
+        el("td", { class: "tick" }, el("span")),
+        el("td", { class: "num", text: `Row ${r.number}` }),
+        el("td", { class: "yarn" }, swatch(colours[k % 2]), r.colour),
+        el("td", { text: rowText(r.text) }),
+        el("td", { class: "sts", text: `${r.stitch_count}` }))));
+    sheets.push(el("section", { class: "sheet" },
+      el("h2", { text: "Row by row" }),
+      el("p", { class: "note", text: "Tick each row as you finish it. Stitch counts include the border stitches." +
+        (common ? ` At the end of every row: ${common}` : "") }),
+      el("table", { class: "rows" },
+        el("thead", {}, el("tr", {}, el("th", { text: "✓" }), el("th", { text: "Row" }), el("th", { text: "Yarn" }),
+          el("th", { text: "Instructions" }), el("th", { text: "Sts" }))),
+        body),
+      el("h2", { text: "Finishing" }),
+      el("p", { text: pat.finishing }),
+      el("p", { class: "footer-note", text: `${project.name} · ${W} × ${H}` })));
+  }
+  doc.replaceChildren(...sheets);
+}
+
+async function start() {
+  project = await api(`/api/projects/${id}`);
+  pat = await api(`/api/projects/${id}/pattern`);
+  document.title = `${project.name} · pattern`;
+  for (const id_ of ["o-size", "o-sections", "o-rows", "o-guide"]) {
+    document.getElementById(id_).addEventListener("change", render);
+  }
+  render();
 }
 start().catch((e) => showError(document.getElementById("error"), e));

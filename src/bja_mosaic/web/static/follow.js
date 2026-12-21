@@ -27,8 +27,8 @@ function show() {
 
   const edges = project.settings.edge_stitches;
   const groups = row === 1
-    ? [[`ch ${r.stitch_count + 1}, then sc across`, r.stitch_count]]
-    : [["edge sc", edges], ...runs(r.stitches), ["edge sc", edges]];
+    ? [[project.settings.foundation === "fsc" ? `${r.stitch_count} fsc` : `ch ${r.stitch_count + 1}, then sc across`, 1]]
+    : [["border sc", edges], ...runs(r.stitches), ["border sc", edges]];
   const chips = document.getElementById("chips");
   chips.replaceChildren(...groups.map(([name, n], i) => {
     const cls = ["chip", name === "mdc" ? "mdc" : "", name === "anch-dc" ? "anch" : "", done.has(i) ? "done" : ""].join(" ");

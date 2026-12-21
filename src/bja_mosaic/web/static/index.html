@@ -13,6 +13,7 @@
   <nav><form method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form></nav>
 </header>
 <main>
+  <p class="intro">Turn a photo into an overlay mosaic crochet pattern: a chart, row-by-row instructions, a tablet follow-along and a printable pattern.</p>
   <section class="card">
     <h2>Your patterns</h2>
     <p id="empty" class="hint" hidden>No patterns yet. Make one from a photo below.</p>
@@ -33,6 +34,17 @@
           <div><label for="p-rows">Rows <span class="hint">blank = keep photo shape</span></label>
             <input id="p-rows" name="rows" type="number" min="4" max="600"></div>
         </div>
+        <fieldset class="yarns">
+          <legend>Yarn colours <span class="hint" id="yarn-hint">Choose a photo and we'll pick its two main colours. Tap a colour to change it.</span></legend>
+          <div class="row">
+            <div><label for="p-ca">Background (Colour A)</label>
+              <input id="p-ca" name="colour_a" type="color" value="#1f3a2b"></div>
+            <div><label for="p-cb">Design (Colour B)</label>
+              <input id="p-cb" name="colour_b" type="color" value="#f2b233"></div>
+            <div><button type="button" class="secondary" id="p-swap">Swap</button></div>
+          </div>
+          <p id="contrast" class="hint"></p>
+        </fieldset>
         <details>
           <summary>More options</summary>
           <div class="row">
@@ -61,10 +73,15 @@
           <summary>Add lettering</summary>
           <label for="p-text">Text <span class="hint">type \n for a new line</span></label>
           <input id="p-text" name="text" maxlength="200">
+          <label for="p-tpl">Placement</label>
+          <select id="p-tpl" name="text_placement">
+            <option value="band">In its own rows, added to the chart (recommended, keeps it clean)</option>
+            <option value="overlay">On top of the picture</option>
+          </select>
           <div class="row">
             <div><label for="p-th">Letter height (rows)</label>
               <input id="p-th" name="text_height" type="number" min="7" max="140" step="7" value="14"></div>
-            <div><label for="p-tp">Position</label>
+            <div><label for="p-tp">Position <span class="hint">top/bottom adds the rows there</span></label>
               <select id="p-tp" name="text_position">
                 <option>bottom</option><option>top</option><option>center</option>
                 <option>bottom-left</option><option>bottom-right</option>
@@ -76,7 +93,7 @@
               <select id="p-tc" name="text_colour">
                 <option value="auto">Automatic</option><option value="A">Colour A</option><option value="B">Colour B</option>
               </select></div>
-            <div><label for="p-tb">Solid box around text <span class="hint">stitches, 0 = none</span></label>
+            <div><label for="p-tb">Solid box around text <span class="hint">"on top" only; stitches, 0 = none</span></label>
               <input id="p-tb" name="text_box" type="number" min="0" max="10" value="0"></div>
           </div>
         </details>

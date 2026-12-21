@@ -22,8 +22,11 @@ Step 2, photo and text to chart:
   threshold.
 - The background (whatever fills most of the picture's edge) becomes Colour A, since row 1
   is always Colour A. One row is added if needed so the top row matches the background.
-- Lettering uses a built-in 5x7 block font at any whole-number scale, with a position or
-  exact x/y, a colour, and an optional solid box behind it.
+- Lettering uses a built-in 5x7 block font at any whole-number scale. By default it goes in
+  its own band of new rows (top, bottom or middle). The band is plain background, with letters
+  in the contrasting colour, and has an even number of rows so the picture is not disturbed.
+  It can also be drawn over the picture, at a position or exact x/y with an optional solid
+  box behind it.
 - A "make it crochetable" pass fixes each column with a small dynamic program, changing as
   few squares as possible. Squares near the light/dark threshold are cheapest to change, and
   lettering is the most expensive. The preview marks every changed square.
@@ -38,6 +41,11 @@ Step 3, the web app:
   the chart with the current row highlighted, and a saved place. It can keep the screen on.
 - The print page holds the full pattern, which you can save as a PDF from the browser's print
   window.
+
+Yarn colours: when you choose a photo, the app picks its two main colours, one from the
+light parts and one from the dark parts. The colour along the picture's edge becomes the
+background (Colour A). Both colours appear in full-palette colour pickers that you can
+change, along with a contrast check. The editor also lets you change or swap them later.
 
 ## Run the web app
 
@@ -80,8 +88,9 @@ row above covers this square".
 |---|---|---|
 | `technique` | `standard` | `reversible` (anchored dc; the back shows the design in the opposite colour, mirrored) |
 | `row_method` | `cut`: right side only, fasten off each row | `continuous` (carry the yarn back, no cutting) |
+| `foundation` | `fsc` (foundation single crochet) | `chain` (starting chain, then sc) |
 | `row_start` | `standing_sc` | `sl_st_ch1` |
-| `edge_stitches` | `1` sc each end, through both loops | `2`, `3` |
+| `edge_stitches` | `1` border sc each end, through both loops | `2`, `3` |
 | `finishing` | `fringe` (leave tails, decide later) | `border`, `weave` |
 | `left_handed` | `False` | `True` reverses the working direction |
 

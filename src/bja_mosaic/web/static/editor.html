@@ -59,13 +59,18 @@
             <option value="cut">Cut the yarn each row (classic, recommended)</option>
             <option value="continuous">Don't cut: carry the yarn back</option>
           </select>
+          <label for="s-foundation">Row 1</label>
+          <select id="s-foundation" name="foundation">
+            <option value="fsc">Foundation single crochet (recommended)</option>
+            <option value="chain">Starting chain, then single crochet</option>
+          </select>
           <label for="s-row_start">Starting each row</label>
           <select id="s-row_start" name="row_start">
             <option value="standing_sc">Standing single crochet (recommended)</option>
             <option value="sl_st_ch1">Slip stitch, chain 1</option>
           </select>
           <div class="row">
-            <div><label for="s-edge">Edge stitches each side</label>
+            <div><label for="s-edge">Border stitches each side</label>
               <select id="s-edge" name="edge_stitches"><option>1</option><option>2</option><option>3</option></select></div>
             <div><label for="s-finishing">Tails</label>
               <select id="s-finishing" name="finishing">
@@ -75,19 +80,24 @@
               </select></div>
           </div>
           <label><input type="checkbox" id="s-left" name="left_handed"> I crochet left-handed</label>
-          <div class="row">
-            <div><label for="s-na">Colour A name</label><input id="s-na" name="name_a" maxlength="30"></div>
-            <div><label for="s-ha">Colour A</label><input id="s-ha" name="hex_a" type="color"></div>
-          </div>
-          <div class="row">
-            <div><label for="s-nb">Colour B name</label><input id="s-nb" name="name_b" maxlength="30"></div>
-            <div><label for="s-hb">Colour B</label><input id="s-hb" name="hex_b" type="color"></div>
-          </div>
+          <fieldset class="yarns">
+            <legend>Yarn colours <span class="hint">Tap a colour to pick any shade. Names appear in the written pattern.</span></legend>
+            <div class="row">
+              <div><label for="s-ha">Background (Colour A)</label><input id="s-ha" name="hex_a" type="color"></div>
+              <div><label for="s-na">Name</label><input id="s-na" name="name_a" maxlength="30" placeholder="e.g. Forest green"></div>
+            </div>
+            <div class="row">
+              <div><label for="s-hb">Design (Colour B)</label><input id="s-hb" name="hex_b" type="color"></div>
+              <div><label for="s-nb">Name</label><input id="s-nb" name="name_b" maxlength="30" placeholder="e.g. Marigold"></div>
+            </div>
+            <p><button type="button" class="secondary" id="s-swap">Swap the two yarns</button></p>
+            <p id="s-contrast" class="hint"></p>
+          </fieldset>
         </form>
       </section>
       <section class="card preview">
         <h2>Preview</h2>
-        <p class="hint">Front, with edge stitches</p>
+        <p class="hint">Front, with border stitches</p>
         <canvas id="front"></canvas>
         <div id="back-wrap" hidden>
           <p class="hint">Back (as seen from behind)</p>

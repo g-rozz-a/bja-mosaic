@@ -3,10 +3,10 @@
 from .chart import Chart
 from .instructions import Pattern, RowInstruction, build_pattern, render_text
 from .rules import Problem, check
-from .settings import Finishing, PatternSettings, RowMethod, RowStart, Technique
+from .settings import Finishing, Foundation, PatternSettings, RowMethod, RowStart, Technique
 
 __all__ = [
     "Chart", "Pattern", "RowInstruction", "build_pattern", "render_text",
     "Problem", "check",
-    "Finishing", "PatternSettings", "RowMethod", "RowStart", "Technique",
+    "Finishing", "Foundation", "PatternSettings", "RowMethod", "RowStart", "Technique",
 ]

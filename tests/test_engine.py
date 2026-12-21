@@ -48,12 +48,12 @@ def test_sample_is_valid():
 
 def test_standard_rows_right_handed():
     rows = build_pattern(sample()).rows
-    assert rows[0].text.startswith("With Colour A, ch 9. Sc in 2nd ch from hook")
+    assert rows[0].text.startswith("With Colour A, work 8 fsc.")
     assert rows[1].stitches == ("sc blo",) * 6
     assert rows[2].stitches == ("sc blo",) * 4 + ("mdc", "sc blo")
     assert rows[2].text == (
-        "Join Colour A with a standing sc in first st (both loops), sc blo in next 4 sts, "
-        "mdc in next st, sc blo in next st, sc in last st (both loops). "
+        "Join Colour A with a standing sc in first st (border st, both loops), sc blo in next 4 sts, "
+        "mdc in next st, sc blo in next st, sc in last st (border st, both loops). "
         "Fasten off, leaving a tail of about 6 in (15 cm), for fringe. (8 sts)"
     )
     assert rows[3].stitches == ("sc blo",) * 3 + ("mdc",) + ("sc blo",) * 2
@@ -106,7 +106,7 @@ def test_repeats_are_compressed():
     c = Chart.from_strings(["#" * 12, "." * 12, "#.##" * 3, "." * 12])
     row3 = build_pattern(c).rows[2].text
     assert (
-        "(both loops), sc blo in next 2 sts, *mdc in next st, sc blo in next 3 sts; "
+        "(border st, both loops), sc blo in next 2 sts, *mdc in next st, sc blo in next 3 sts; "
         "rep from * 1 more time, mdc in next st, sc blo in next st, sc in last st"
     ) in row3
 
@@ -116,8 +116,8 @@ def test_sl_st_start_and_two_edge_stitches():
     row = build_pattern(sample(), s).rows[1]
     assert row.text.startswith(
         "Join Colour B with a sl st in first st, ch 1 (does not count as a st), "
-        "sc in same st (both loops), sc in next 1 st (both loops), sc blo in next 6 sts, "
-        "sc in last 2 sts (both loops)."
+        "sc in same st (border st, both loops), sc in next 1 st (border st, both loops), "
+        "sc blo in next 6 sts, sc in last 2 sts (border sts, both loops)."
     )
     assert row.stitch_count == 10
 
@@ -142,3 +142,13 @@ def test_bad_inputs():
         Chart.from_strings(["...", ".."])
     with pytest.raises(ValueError):
         PatternSettings(edge_stitches=0)
+
+
+def test_chain_foundation_option():
+    from bja_mosaic import Foundation
+
+    rows = build_pattern(sample(), PatternSettings(foundation=Foundation.CHAIN)).rows
+    assert rows[0].text.startswith("With Colour A, ch 9. Sc in 2nd ch from hook and in each ch across.")
+    fsc = build_pattern(sample())
+    assert "fsc" in fsc.stitch_guide and "fsc" in fsc.abbreviations
+    assert "fsc" not in build_pattern(sample(), PatternSettings(foundation=Foundation.CHAIN)).stitch_guide

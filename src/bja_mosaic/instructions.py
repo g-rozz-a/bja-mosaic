@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from . import notes
 from .chart import Chart
 from .rules import Problem, check
-from .settings import PatternSettings, RowMethod, RowStart, Technique
+from .settings import Foundation, PatternSettings, RowMethod, RowStart, Technique
 
 SC = "sc blo"
 MDC = "mdc"
@@ -131,24 +131,25 @@ def _start_phrase(settings: PatternSettings, colour: str, row_no: int) -> str:
         parts = [
             f"Pick up {colour} where you left it at the starting edge (end of row {row_no - 2}), "
             "letting the carried strand lie flat behind the work",
-            "sc in first st (both loops)",
+            "sc in first st (border st, both loops)",
         ]
     elif settings.row_start is RowStart.SL_ST_CH1:
         parts = [
             f"Join {colour} with a sl st in first st, ch 1 (does not count as a st)",
-            "sc in same st (both loops)",
+            "sc in same st (border st, both loops)",
         ]
     else:
-        parts = [f"Join {colour} with a standing sc in first st (both loops)"]
+        parts = [f"Join {colour} with a standing sc in first st (border st, both loops)"]
     remaining = settings.edge_stitches - 1
     if remaining > 0:
-        parts.append(f"sc in next {remaining} st{'s' if remaining > 1 else ''} (both loops)")
+        plural = "s" if remaining > 1 else ""
+        parts.append(f"sc in next {remaining} st{plural} (border st{plural}, both loops)")
     return ", ".join(parts)
 
 
 def _end_phrase(settings: PatternSettings, row_no: int, height: int) -> tuple[str, str]:
     e = settings.edge_stitches
-    edge = f"sc in last {e} sts (both loops)" if e > 1 else "sc in last st (both loops)"
+    edge = f"sc in last {e} sts (border sts, both loops)" if e > 1 else "sc in last st (border st, both loops)"
     if settings.row_method is RowMethod.CONTINUOUS and row_no + 2 <= height:
         tail = (
             f"Do not fasten off. Bring the yarn back to the starting edge and leave it hanging, "
@@ -161,7 +162,7 @@ def _end_phrase(settings: PatternSettings, row_no: int, height: int) -> tuple[st
 
 def _counts(stitches: tuple[str, ...], edges: int) -> dict[str, int]:
     c = Counter(stitches)
-    c["sc (edge)"] = 2 * edges
+    c["sc (border)"] = 2 * edges
     return dict(c)
 
 
@@ -177,8 +178,13 @@ def build_pattern(chart: Chart, settings: PatternSettings | None = None) -> Patt
         colour = settings.colour_names[chart.row_colour(r)]
         if r == 0:
             stitches = ("sc",) * chart.width
+            start = (
+                f"With {colour}, work {total} fsc. "
+                if settings.foundation is Foundation.FSC
+                else f"With {colour}, ch {total + 1}. Sc in 2nd ch from hook and in each ch across. "
+            )
             text = (
-                f"With {colour}, ch {total + 1}. Sc in 2nd ch from hook and in each ch across. "
+                start
                 + (
                     "Do not fasten off. Bring the yarn back to the starting edge and leave it "
                     "hanging, to be used again in row 3."
@@ -208,7 +214,8 @@ def build_pattern(chart: Chart, settings: PatternSettings | None = None) -> Patt
         stitch_guide={
             k: v
             for k, v in notes.STITCHES.items()
-            if k != "anch-dc" or settings.technique is Technique.REVERSIBLE
+            if (k != "anch-dc" or settings.technique is Technique.REVERSIBLE)
+            and (k != "fsc" or settings.foundation is Foundation.FSC)
         },
         finishing=notes.FINISHING_NOTES[settings.finishing],
     )
@@ -219,7 +226,7 @@ def render_text(pattern: Pattern) -> str:
     s = pattern.settings
     out = [
         "OVERLAY MOSAIC PATTERN",
-        f"Size: {pattern.chart.width} chart stitches + {s.edge_stitches} edge st(s) each side, "
+        f"Size: {pattern.chart.width} chart stitches + {s.edge_stitches} border st(s) each side, "
         f"{pattern.chart.height} rows",
         f"Colours: {s.colour_names[0]} (odd rows), {s.colour_names[1]} (even rows)",
         "",

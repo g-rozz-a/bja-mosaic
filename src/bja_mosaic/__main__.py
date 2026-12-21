@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import Chart, Finishing, PatternSettings, RowMethod, RowStart, Technique, build_pattern, render_text
+from . import Chart, Finishing, Foundation, PatternSettings, RowMethod, RowStart, Technique, build_pattern, render_text
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -20,6 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--technique", choices=[t.value for t in Technique], default=Technique.STANDARD.value)
     ap.add_argument("--row-method", choices=[m.value for m in RowMethod], default=RowMethod.CUT.value)
     ap.add_argument("--row-start", choices=[s.value for s in RowStart], default=RowStart.STANDING_SC.value)
+    ap.add_argument("--foundation", choices=[f.value for f in Foundation], default=Foundation.FSC.value)
     ap.add_argument("--finishing", choices=[f.value for f in Finishing], default=Finishing.FRINGE.value)
     ap.add_argument("--edge-stitches", type=int, default=1)
     ap.add_argument("--left-handed", action="store_true")
@@ -36,6 +37,7 @@ def main(argv: list[str] | None = None) -> int:
             row_method=RowMethod(args.row_method),
             row_start=RowStart(args.row_start),
             finishing=Finishing(args.finishing),
+            foundation=Foundation(args.foundation),
             edge_stitches=args.edge_stitches,
             left_handed=args.left_handed,
             colour_names=(args.colours[0], args.colours[1]),

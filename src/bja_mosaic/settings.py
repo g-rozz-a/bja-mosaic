@@ -31,6 +31,17 @@ class RowMethod(str, Enum):
     """Do not cut: carry the yarn back to the start edge and pick it up again two rows later."""
 
 
+class Foundation(str, Enum):
+    """How the first row is made."""
+
+    FSC = "fsc"
+    """Foundation single crochet: builds the chain and the first row of sc together.
+    Stretchier, the same width as the rows above, and no chain to count or miscount."""
+
+    CHAIN = "chain"
+    """A starting chain, then single crochet into it."""
+
+
 class RowStart(str, Enum):
     """How a new row is started."""
 
@@ -64,9 +75,10 @@ class PatternSettings:
     technique: Technique = Technique.STANDARD
     row_method: RowMethod = RowMethod.CUT
     row_start: RowStart = RowStart.STANDING_SC
+    foundation: Foundation = Foundation.FSC
     finishing: Finishing = Finishing.FRINGE
     edge_stitches: int = 1
-    """Plain single crochets at each end of every row, outside the chart."""
+    """Border stitches: plain single crochets at each end of every row, outside the chart."""
 
     left_handed: bool = False
     """Left-handed crocheters work each row left to right instead of right to left."""

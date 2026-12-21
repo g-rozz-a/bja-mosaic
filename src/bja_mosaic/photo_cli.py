@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import PatternSettings, Technique, build_pattern, render_text
 from .photo import ANCHORS, PhotoOptions, TextOverlay, photo_to_chart
-from .preview import DEFAULT_COLOURS, render_chart, side_by_side
+from .preview import render_chart, side_by_side
 
 
 def _gauge(value: str) -> tuple[float, float]:
@@ -36,8 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--text-height", type=int, default=14, help="letter height in rows (multiples of 7)")
     ap.add_argument("--text-position", choices=ANCHORS, default="bottom")
     ap.add_argument("--text-colour", choices=["A", "B", "auto"], default="auto")
-    ap.add_argument("--text-box", type=int, default=0, help="solid box around the text, in stitches")
-    ap.add_argument("--colours", nargs=2, metavar=("HEX_A", "HEX_B"), default=list(DEFAULT_COLOURS))
+    ap.add_argument("--text-box", type=int, default=0, help="overlay only: solid box around the text, in stitches")
+    ap.add_argument("--text-placement", choices=["band", "overlay"], default="band",
+                    help="band (default): add clean rows for the text; overlay: draw on the picture")
+    ap.add_argument("--colours", nargs=2, metavar=("HEX_A", "HEX_B"),
+                    help="preview colours (default: the two main colours of the photo)")
     ap.add_argument("--names", nargs=2, metavar=("A", "B"), default=["Colour A", "Colour B"])
     ap.add_argument("--out", type=Path, required=True, help="folder for the results")
     args = ap.parse_args(argv)
@@ -47,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.text:
             texts = (TextOverlay(
                 args.text.replace("\\n", "\n"), height_rows=args.text_height, position=args.text_position,
-                colour=args.text_colour, box=args.text_box,
+                colour=args.text_colour, box=args.text_box, placement=args.text_placement,
             ),)
         technique = Technique(args.technique)
         opts = PhotoOptions(
@@ -66,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     (args.out / "pattern.txt").write_text(render_text(pattern), encoding="utf-8")
 
     row_h = 1.0 if args.gauge is None else args.gauge[0] / args.gauge[1]
-    colours = (args.colours[0], args.colours[1])
+    colours = (args.colours[0], args.colours[1]) if args.colours else result.colours
     cell = max(3, min(10, 900 // result.chart.width))
     before = render_chart(result.target, colours, cell, row_h)
     after = render_chart(result.chart, colours, cell, row_h, marks=result.changed)
@@ -76,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"{result.chart.width} stitches x {result.chart.height} rows, threshold {result.threshold}. "
+        f"Suggested yarns: {colours[0]} (A, background) and {colours[1]} (B, design). "
         f"{len(result.changed)} squares adjusted to make it crochetable (marked in preview.png). "
         f"Files written to {args.out}/"
     )
