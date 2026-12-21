@@ -27,6 +27,7 @@ from PIL import Image, ImageOps
 from . import font5x7
 from .chart import Chart
 from .settings import Technique
+from .twotone import two_tone
 
 ALLOWED_FORMATS = ("PNG", "JPEG", "WEBP", "GIF", "BMP", "TIFF")
 MAX_INPUT_PIXELS = 50_000_000  # refuse anything larger (guards against decompression bombs)
@@ -91,6 +92,17 @@ class PhotoOptions:
     technique: Technique = Technique.STANDARD
     texts: tuple[TextOverlay, ...] = ()
 
+    style: str = "detailed"
+    """'detailed' (recommended for photos): shapes plus outlines, judged against their
+    surroundings. 'silhouette': one brightness cut-off, best for logos and drawings that
+    already have two clear colors."""
+
+    detail: int = 4
+    """Detailed style only: 1 (bold shapes, few lines) to 5 (fine lines and small shapes)."""
+
+    plain_background: bool = False
+    """Detailed style only: make the background one solid color and outline the subject."""
+
     def __post_init__(self) -> None:
         if not 4 <= self.width <= MAX_STITCHES:
             raise ValueError(f"width must be between 4 and {MAX_STITCHES} stitches")
@@ -102,6 +114,10 @@ class PhotoOptions:
             raise ValueError("light_color must be 'A', 'B' or 'auto'")
         if self.gauge is not None and (self.gauge[0] <= 0 or self.gauge[1] <= 0):
             raise ValueError("gauge values must be positive")
+        if self.style not in ("detailed", "silhouette"):
+            raise ValueError("style must be 'detailed' or 'silhouette'")
+        if not 1 <= self.detail <= 5:
+            raise ValueError("detail must be between 1 and 5")
 
 
 @dataclass(frozen=True)
@@ -208,6 +224,33 @@ def suggest_colors(rgb: Image.Image, threshold: int | None = None) -> ColorSugge
     light_bg = bool(border.mean() > 0.5)
     bg, design = (light_color, dark_color) if light_bg else (dark_color, light_color)
     return ColorSuggestion(bg, design, contrast_ratio(bg, design), light_bg, thr)
+
+
+def _readable_pair(light_hex: str, dark_hex: str, minimum: float = 3.5) -> tuple[str, str]:
+    """Nudge two yarn colors apart (lighter and darker) until they contrast enough."""
+    def mix(hex_color: str, toward: int, t: float) -> str:
+        h = hex_color.lstrip("#")
+        rgb = [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+        return _hex([round(c + (toward - c) * t) for c in rgb])
+    for step in range(11):
+        t = step / 10
+        a, b = mix(light_hex, 255, t), mix(dark_hex, 0, t)
+        if contrast_ratio(a, b) >= minimum:
+            return a, b
+    return "#ffffff", "#000000"
+
+
+def _class_colors(rgb: Image.Image, light: np.ndarray) -> tuple[str, str]:
+    """The typical photo color of the light squares and of the dark squares."""
+    h, w = light.shape
+    small = np.asarray(rgb.resize((w, h), Image.Resampling.BOX), dtype=np.float64)
+
+    def typical(mask: np.ndarray, fallback: str) -> str:
+        if not mask.any():
+            return fallback
+        return _hex(np.median(small[mask], axis=0))
+
+    return typical(light, "#f2e6c8"), typical(~light, "#1f3a2b")
 
 
 def _target_size(img: Image.Image, opts: PhotoOptions) -> tuple[Image.Image, int]:
@@ -434,8 +477,16 @@ def make_crochetable(
 # ----- the whole pipeline ------------------------------------------------------------
 
 
+def _detailed(rgb: Image.Image, opts: PhotoOptions, rows: int):
+    result = two_tone(rgb, opts.width, rows, opts.detail, opts.plain_background)
+    # Squares the conversion is sure about cost more to change in the crochet fix.
+    return result.light, 1.0 + 3.0 * np.minimum(result.strength, 3.0)
+
+
 def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoResult:
     rgb = load_rgb(source)
+    if opts.style == "detailed":
+        return _photo_to_chart_detailed(rgb, opts)
     img = rgb.convert("L")
     img, rows = _target_size(img, opts)
     small = img.resize((opts.width, rows), Image.Resampling.BOX)
@@ -468,7 +519,34 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
             rows += 1
     # Squares close to the threshold are cheap to change; clear-cut ones cost more.
     weights = 1.0 + np.abs(lum.astype(float) - thr) / 16.0
+    return _finish(colors, weights, opts, thr, yarns)
 
+
+def _photo_to_chart_detailed(rgb: Image.Image, opts: PhotoOptions) -> PhotoResult:
+    crop, rows = _target_size(rgb, opts)
+    light, weights = _detailed(crop, opts, rows)
+    light_color = opts.light_color
+    if light_color == "auto":
+        border = np.concatenate([light[0], light[-1], light[:, 0], light[:, -1]])
+        light_color = "A" if border.mean() > 0.5 else "B"
+
+    def to_colors(lt: np.ndarray) -> np.ndarray:
+        return (lt if light_color == "B" else ~lt).astype(np.int8)  # top-first
+
+    colors = to_colors(light)
+    if opts.rows is None and rows < MAX_ROWS and round(colors[0].mean()) != (rows - 1) % 2:
+        # The top row can only show its own color; repeat the top row once so it lines up.
+        light = np.concatenate([light[:1], light])
+        weights = np.concatenate([weights[:1], weights])
+        colors = to_colors(light)
+
+    light_hex, dark_hex = _readable_pair(*_class_colors(crop, light))
+    yarns = (light_hex, dark_hex) if light_color == "A" else (dark_hex, light_hex)
+    return _finish(colors, weights, opts, -1, yarns)
+
+
+def _finish(colors: np.ndarray, weights: np.ndarray, opts: PhotoOptions, thr: int,
+            yarns: tuple[str, str]) -> PhotoResult:
     boxes = []
     band_at_top = False
     for t in opts.texts:

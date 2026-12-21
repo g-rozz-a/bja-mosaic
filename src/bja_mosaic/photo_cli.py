@@ -29,7 +29,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--width", type=int, required=True, help="chart width in stitches")
     ap.add_argument("--rows", type=int, help="chart height in rows (default: keep the photo's shape)")
     ap.add_argument("--gauge", type=_gauge, help="your swatch, e.g. 18x20 stitches x rows per 4 in")
-    ap.add_argument("--threshold", type=int, help="0-255 light/dark split (default: automatic)")
+    ap.add_argument("--style", choices=["detailed", "silhouette"], default="detailed",
+                    help="detailed (default): shapes and outlines, for photos; silhouette: one light/dark split")
+    ap.add_argument("--detail", type=int, default=4, help="detailed style: 1 (bold) to 5 (fine)")
+    ap.add_argument("--plain-background", action="store_true",
+                    help="detailed style: make the background one color and outline the subject")
+    ap.add_argument("--threshold", type=int, help="silhouette style: 0-255 light/dark split (default: automatic)")
     ap.add_argument("--light", choices=["A", "B", "auto"], default="auto", help="yarn for the light parts")
     ap.add_argument("--technique", choices=[t.value for t in Technique], default=Technique.STANDARD.value)
     ap.add_argument("--text", help="lettering to add; use \\n for a new line")
@@ -56,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         opts = PhotoOptions(
             width=args.width, rows=args.rows, gauge=args.gauge, threshold=args.threshold,
             light_color=args.light, technique=technique, texts=texts,
+            style=args.style, detail=args.detail, plain_background=args.plain_background,
         )
         result = photo_to_chart(args.photo, opts)
     except (ValueError, OSError) as exc:
@@ -77,8 +83,9 @@ def main(argv: list[str] | None = None) -> int:
     if technique is Technique.REVERSIBLE:
         render_chart(result.chart.back_view(), colors, cell, row_h).save(args.out / "back.png")
 
+    split = f", threshold {result.threshold}" if result.threshold >= 0 else ""
     print(
-        f"{result.chart.width} stitches x {result.chart.height} rows, threshold {result.threshold}. "
+        f"{result.chart.width} stitches x {result.chart.height} rows{split}. "
         f"Suggested yarns: {colors[0]} (A, background) and {colors[1]} (B, design). "
         f"{len(result.changed)} squares adjusted to make it crochetable (marked in preview.png). "
         f"Files written to {args.out}/"
