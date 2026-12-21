@@ -117,23 +117,97 @@ class PhotoResult:
 
     threshold: int
     text_boxes: tuple[tuple[int, int, int, int], ...] = field(default=())
+    colours: tuple[str, str] = ("#1f3a2b", "#f2b233")
+    """Suggested yarn colours from the photo: (Colour A / background, Colour B / design)."""
     """(left column, top row from top, width, height) of each text block, 0-based."""
 
 
 # ----- loading -------------------------------------------------------------------
 
 
-def load_greyscale(source: str | Path | BinaryIO) -> Image.Image:
-    """Open an image safely and return it upright, in greyscale, on a white background."""
+def load_rgb(source: str | Path | BinaryIO) -> Image.Image:
+    """Open an image safely and return it upright, in RGB, on a white background."""
     with Image.open(source, formats=ALLOWED_FORMATS) as img:
         if img.width * img.height > MAX_INPUT_PIXELS:
             raise ValueError("that image is too large; please use one under 50 megapixels")
         img = ImageOps.exif_transpose(img)
-        if img.mode in ("RGBA", "LA", "P"):
+        if img.mode in ("RGBA", "LA", "P", "PA"):
             rgba = img.convert("RGBA")
             background = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
             img = Image.alpha_composite(background, rgba)
-        return img.convert("L")
+        return img.convert("RGB")
+
+
+def load_greyscale(source: str | Path | BinaryIO) -> Image.Image:
+    """Open an image safely and return it upright, in greyscale, on a white background."""
+    return load_rgb(source).convert("L")
+
+
+# ----- colours -----------------------------------------------------------------------
+
+
+def _hex(rgb) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*(int(v) for v in rgb[:3]))
+
+
+def _relative_luminance(hex_colour: str) -> float:
+    h = hex_colour.lstrip("#")
+    out = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        out.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    r, g, b = out
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG contrast ratio between two #rrggbb colours (1 = identical, 21 = black on white)."""
+    la, lb = sorted((_relative_luminance(a), _relative_luminance(b)), reverse=True)
+    return round((la + 0.05) / (lb + 0.05), 2)
+
+
+@dataclass(frozen=True)
+class ColourSuggestion:
+    background: str
+    """Colour A: the yarn for the background (whatever fills most of the picture's edge)."""
+
+    design: str
+    """Colour B: the yarn for the design."""
+
+    contrast: float
+    light_is_background: bool
+    threshold: int
+
+
+def suggest_colours(rgb: Image.Image, threshold: int | None = None) -> ColourSuggestion:
+    """Pick the main colour of the light parts and of the dark parts of a picture.
+
+    The picture is split into light and dark at the same threshold the chart
+    uses, reduced to a small palette, and the most common palette colour on
+    each side is chosen. The side that fills most of the picture's edge
+    becomes the background (Colour A).
+    """
+    thumb = rgb.copy()
+    thumb.thumbnail((256, 256), Image.Resampling.BOX)
+    lum = np.asarray(thumb.convert("L"), dtype=np.uint8)
+    thr = threshold if threshold is not None else otsu_threshold(lum)
+    light = lum >= thr
+    quant = thumb.quantize(colors=16, method=Image.Quantize.MEDIANCUT)
+    idx = np.asarray(quant)
+    palette = np.array(quant.getpalette()[: 16 * 3]).reshape(-1, 3)
+
+    def main_colour(mask: np.ndarray, fallback: str) -> str:
+        if not mask.any():
+            return fallback
+        counts = np.bincount(idx[mask].ravel(), minlength=len(palette))
+        return _hex(palette[int(np.argmax(counts))])
+
+    light_colour = main_colour(light, "#f2b233")
+    dark_colour = main_colour(~light, "#1f3a2b")
+    border = np.concatenate([light[0], light[-1], light[:, 0], light[:, -1]])
+    light_bg = bool(border.mean() > 0.5)
+    bg, design = (light_colour, dark_colour) if light_bg else (dark_colour, light_colour)
+    return ColourSuggestion(bg, design, contrast_ratio(bg, design), light_bg, thr)
 
 
 def _target_size(img: Image.Image, opts: PhotoOptions) -> tuple[Image.Image, int]:
@@ -361,7 +435,8 @@ def make_crochetable(
 
 
 def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoResult:
-    img = load_greyscale(source)
+    rgb = load_rgb(source)
+    img = rgb.convert("L")
     img, rows = _target_size(img, opts)
     small = img.resize((opts.width, rows), Image.Resampling.BOX)
     lum = np.asarray(small, dtype=np.uint8)
@@ -373,6 +448,13 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
         border = np.concatenate([light[0], light[-1], light[:, 0], light[:, -1]])
         light_colour = "A" if border.mean() > 0.5 else "B"
     colours = (light if light_colour == "B" else ~light).astype(np.int8)  # top-first
+
+    suggestion = suggest_colours(rgb, thr)
+    light_hex, dark_hex = (
+        (suggestion.background, suggestion.design) if suggestion.light_is_background
+        else (suggestion.design, suggestion.background)
+    )
+    yarns = (light_hex, dark_hex) if light_colour == "A" else (dark_hex, light_hex)
 
     if opts.rows is None and rows < MAX_ROWS:
         # The top row can only show its own colour. If that isn't the colour
@@ -422,4 +504,5 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
         changed=changed,
         threshold=thr,
         text_boxes=boxes,
+        colours=yarns,
     )

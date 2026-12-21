@@ -125,3 +125,21 @@ export function runs(stitches) {
   }
   return out;
 }
+
+// WCAG contrast ratio between two #rrggbb colours: 1 (same) to 21 (black on white).
+export function contrastRatio(a, b) {
+  const lum = (hex) => {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+export function contrastMessage(ratio) {
+  const r = ratio.toFixed(1);
+  if (ratio < 2) return `Contrast ${r}:1. These two are very close, so the design will be hard to see.`;
+  if (ratio < 3.5) return `Contrast ${r}:1. Readable up close, but a stronger difference shows the design better.`;
+  return `Contrast ${r}:1. Good, the design will stand out.`;
+}

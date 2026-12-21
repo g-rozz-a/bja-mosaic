@@ -42,6 +42,11 @@ Step 3, the web app:
 - The print page holds the full pattern, which you can save as a PDF from the browser's print
   window.
 
+Yarn colours: when you choose a photo, the app picks its two main colours, one from the
+light parts and one from the dark parts. The colour along the picture's edge becomes the
+background (Colour A). Both colours appear in full-palette colour pickers that you can
+change, along with a contrast check. The editor also lets you change or swap them later.
+
 ## Run the web app
 
 ```bash
@@ -83,8 +88,9 @@ row above covers this square".
 |---|---|---|
 | `technique` | `standard` | `reversible` (anchored dc; the back shows the design in the opposite colour, mirrored) |
 | `row_method` | `cut`: right side only, fasten off each row | `continuous` (carry the yarn back, no cutting) |
+| `foundation` | `fsc` (foundation single crochet) | `chain` (starting chain, then sc) |
 | `row_start` | `standing_sc` | `sl_st_ch1` |
-| `edge_stitches` | `1` sc each end, through both loops | `2`, `3` |
+| `edge_stitches` | `1` border sc each end, through both loops | `2`, `3` |
 | `finishing` | `fringe` (leave tails, decide later) | `border`, `weave` |
 | `left_handed` | `False` | `True` reverses the working direction |
 

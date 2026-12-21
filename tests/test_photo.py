@@ -215,3 +215,39 @@ def test_band_picks_the_letter_row_that_needs_fewer_fixes():
     alt[other_top:other_top + h, x:x + w][ink] = 1
     assert chosen <= _violations(alt, 0)
     assert band.shape[0] % 2 == 0
+
+
+def coloured_photo(bg=(200, 30, 40), fg=(250, 240, 220)) -> io.BytesIO:
+    """A red background with a cream disc."""
+    img = Image.new("RGB", (160, 120), bg)
+    ImageDraw.Draw(img).ellipse([40, 20, 120, 100], fill=fg)
+    return png(img)
+
+
+def close(hex_colour: str, rgb: tuple[int, int, int], tol: int = 24) -> bool:
+    got = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
+    return all(abs(a - b) <= tol for a, b in zip(got, rgb))
+
+
+def test_suggested_colours_come_from_the_photo():
+    from bja_mosaic.photo import load_rgb, suggest_colours
+
+    s = suggest_colours(load_rgb(coloured_photo()))
+    assert close(s.background, (200, 30, 40))  # the red edge is the background
+    assert close(s.design, (250, 240, 220))
+    assert not s.light_is_background
+    assert s.contrast > 3
+
+
+def test_photo_result_colours_follow_the_light_setting():
+    auto = photo_to_chart(coloured_photo(), PhotoOptions(width=40))
+    assert close(auto.colours[0], (200, 30, 40)) and close(auto.colours[1], (250, 240, 220))
+    forced = photo_to_chart(coloured_photo(), PhotoOptions(width=40, light_colour="A"))
+    assert close(forced.colours[0], (250, 240, 220)) and close(forced.colours[1], (200, 30, 40))
+
+
+def test_contrast_ratio():
+    from bja_mosaic.photo import contrast_ratio
+
+    assert contrast_ratio("#000000", "#ffffff") == 21.0
+    assert contrast_ratio("#777777", "#777777") == 1.0

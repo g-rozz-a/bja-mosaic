@@ -12,9 +12,12 @@ from fastapi.staticfiles import StaticFiles
 
 from ..chart import Chart
 from ..instructions import build_pattern
-from ..photo import ANCHORS, PhotoOptions, TextOverlay, make_crochetable, photo_to_chart
+from ..photo import (
+    ANCHORS, PhotoOptions, TextOverlay, contrast_ratio, load_rgb, make_crochetable, photo_to_chart,
+    suggest_colours,
+)
 from ..settings import PatternSettings, Technique
-from .models import BlankProject, Project, ProjectSettings, ProjectUpdate
+from .models import HEX_RE, BlankProject, Project, ProjectSettings, ProjectUpdate
 from .security import (
     SECURITY_HEADERS, SESSION_COOKIE, LoginLimiter, Sessions, code_matches, load_or_create_code,
 )
@@ -43,7 +46,7 @@ LOGIN_PAGE = """<!DOCTYPE html>
 
 def pattern_settings(s: ProjectSettings) -> PatternSettings:
     return PatternSettings(
-        technique=s.technique, row_method=s.row_method, row_start=s.row_start,
+        technique=s.technique, row_method=s.row_method, row_start=s.row_start, foundation=s.foundation,
         finishing=s.finishing, edge_stitches=s.edge_stitches, left_handed=s.left_handed,
         colour_names=s.colour_names,
     )
@@ -156,6 +159,35 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         p = Project(id=store.new_id(), name=body.name, chart=chart.to_strings(), created=now, updated=now)
         return store.save(p)
 
+    def _read_upload(photo: UploadFile) -> bytes:
+        data = photo.file.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "That photo is too large (20 MB limit).")
+        return data
+
+    @app.post("/api/photo/colours")
+    def photo_colours(
+        photo: Annotated[UploadFile, File()],
+        threshold: Annotated[int | None, Form(ge=0, le=255)] = None,
+        light: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+    ):
+        """Suggest the two yarn colours for a photo. Nothing is stored."""
+        data = _read_upload(photo)
+        try:
+            s = suggest_colours(load_rgb(io.BytesIO(data)), threshold)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except OSError:
+            raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
+        light_hex, dark_hex = (s.background, s.design) if s.light_is_background else (s.design, s.background)
+        if light == "A":
+            a_hex, b_hex = light_hex, dark_hex
+        elif light == "B":
+            a_hex, b_hex = dark_hex, light_hex
+        else:
+            a_hex, b_hex = s.background, s.design
+        return {"colour_a": a_hex, "colour_b": b_hex, "contrast": contrast_ratio(a_hex, b_hex)}
+
     @app.post("/api/projects/from-photo")
     def new_from_photo(
         photo: Annotated[UploadFile, File()],
@@ -173,10 +205,10 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         text_colour: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
         text_box: Annotated[int, Form(ge=0, le=10)] = 0,
         text_placement: Annotated[str, Form(pattern="^(band|overlay)$")] = "band",
+        colour_a: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
+        colour_b: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
     ):
-        data = photo.file.read(MAX_UPLOAD_BYTES + 1)
-        if len(data) > MAX_UPLOAD_BYTES:
-            raise HTTPException(413, "That photo is too large (20 MB limit).")
+        data = _read_upload(photo)
         if text_position not in ANCHORS:
             raise HTTPException(422, "Unknown text position.")
         gauge = (gauge_stitches, gauge_rows) if gauge_stitches and gauge_rows else None
@@ -194,11 +226,12 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         except OSError:
             raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
         now = store.now()
+        yarns = (colour_a, colour_b) if colour_a and colour_b else result.colours
         p = Project(id=store.new_id(), name=name, chart=result.chart.to_strings(),
-                    settings=ProjectSettings(technique=technique), created=now, updated=now)
+                    settings=ProjectSettings(technique=technique, colour_hex=yarns), created=now, updated=now)
         store.save(p)
         return {"project": p, "changed": result.changed, "before": result.target.to_strings(),
-                "threshold": result.threshold}
+                "threshold": result.threshold, "suggested_colours": result.colours}
 
     @app.get("/api/projects/{project_id}")
     def get_project(project_id: str):

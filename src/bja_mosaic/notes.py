@@ -6,10 +6,11 @@ recommended choice. US crochet terms throughout.
 
 from __future__ import annotations
 
-from .settings import Finishing, PatternSettings, RowMethod, RowStart, Technique
+from .settings import Finishing, Foundation, PatternSettings, RowMethod, RowStart, Technique
 
 ABBREVIATIONS: dict[str, str] = {
     "ch": "chain",
+    "fsc": "foundation single crochet",
     "sc": "single crochet",
     "sl st": "slip stitch",
     "st(s)": "stitch(es)",
@@ -20,6 +21,12 @@ ABBREVIATIONS: dict[str, str] = {
 }
 
 STITCHES: dict[str, str] = {
+    "fsc": (
+        "Foundation single crochet: ch 2, insert the hook in the 2nd ch from the hook, yo and pull "
+        "up a loop, yo and pull through 1 loop (this is the chain), yo and pull through 2 loops. "
+        "For each next fsc: insert the hook in the chain at the base of the stitch just made, yo "
+        "and pull up a loop, yo and pull through 1 loop, yo and pull through 2 loops."
+    ),
     "standing sc": (
         "Standing single crochet: start with a slip knot on your hook, insert the hook in the "
         "stitch, yo and pull up a loop, yo and pull through both loops."
@@ -53,6 +60,18 @@ ROW_METHOD_NOTES: dict[RowMethod, str] = {
         "of a row, bring the yarn back to the starting edge and leave it hanging. It is picked up "
         "again two rows later, and the carried strand is hidden under the following rows. This "
         "gives far fewer tails, but it takes practice to keep the carried yarn at the right tension."
+    ),
+}
+
+FOUNDATION_NOTES: dict[Foundation, str] = {
+    Foundation.FSC: (
+        "Row 1 is made with foundation single crochet (recommended). It makes the chain and the "
+        "first row in one go, stays as stretchy as the rows above, and there is no long chain to "
+        "count."
+    ),
+    Foundation.CHAIN: (
+        "Row 1 is a starting chain with single crochet worked into it. Keep the chain loose (go "
+        "up a hook size if needed) so the bottom edge doesn't pull in."
     ),
 }
 
@@ -98,10 +117,10 @@ TECHNIQUE_NOTES: dict[Technique, str] = {
 def edge_note(edge_stitches: int) -> str:
     plural = "s" if edge_stitches > 1 else ""
     return (
-        f"Each row has {edge_stitches} plain single crochet{plural} at each end, worked through "
-        "both loops and not part of the chart. One at each end is the usual choice (recommended). "
-        "It keeps the sides straight and gives the tails a firm stitch to sit against. Edge "
-        "stitches never get a double crochet."
+        f"Each row begins and ends with {edge_stitches} border stitch{'es' if edge_stitches > 1 else ''}: "
+        f"a plain single crochet{plural} worked through both loops, outside the chart. One at each "
+        "end is the usual choice (recommended). It keeps the sides straight and gives the tails a "
+        "firm stitch to sit against. Border stitches never get a double crochet."
     )
 
 
@@ -125,6 +144,7 @@ def setting_notes(settings: PatternSettings) -> list[str]:
         TECHNIQUE_NOTES[settings.technique],
         ROW_METHOD_NOTES[settings.row_method],
         hand,
+        FOUNDATION_NOTES[settings.foundation],
         edge_note(settings.edge_stitches),
         ROW_START_NOTES[settings.row_start],
         FINISHING_NOTES[settings.finishing],

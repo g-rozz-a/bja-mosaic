@@ -1,4 +1,4 @@
-import { api, el, showError } from "/static/common.js";
+import { api, contrastRatio, contrastMessage, el, showError } from "/static/common.js";
 
 const list = document.getElementById("projects");
 const empty = document.getElementById("empty");
@@ -26,6 +26,51 @@ async function load() {
   }
 }
 
+// ----- yarn colours ---------------------------------------------------------------
+const pickA = document.getElementById("p-ca");
+const pickB = document.getElementById("p-cb");
+const contrastEl = document.getElementById("contrast");
+let coloursChosen = false;   // only send colours once a photo was analysed or the user picked
+
+function showContrast() {
+  contrastEl.textContent = contrastMessage(contrastRatio(pickA.value, pickB.value));
+}
+
+async function suggestColours() {
+  const file = document.getElementById("photo").files[0];
+  if (!file) return;
+  const data = new FormData();
+  data.append("photo", file);
+  data.append("light", document.getElementById("p-light").value);
+  const thr = document.getElementById("p-thr").value.trim();
+  if (thr) data.append("threshold", thr);
+  document.getElementById("yarn-hint").textContent = "Finding the main colours in your photo…";
+  try {
+    const s = await api("/api/photo/colours", { method: "POST", body: data });
+    pickA.value = s.colour_a;
+    pickB.value = s.colour_b;
+    coloursChosen = true;
+    document.getElementById("yarn-hint").textContent =
+      "Picked from your photo. Tap a colour to choose any other shade.";
+    showContrast();
+  } catch (e) {
+    document.getElementById("yarn-hint").textContent = "Couldn't read colours from that photo.";
+  }
+}
+
+document.getElementById("photo").addEventListener("change", suggestColours);
+document.getElementById("p-light").addEventListener("change", suggestColours);
+document.getElementById("p-thr").addEventListener("change", suggestColours);
+for (const p of [pickA, pickB]) {
+  p.addEventListener("input", () => { coloursChosen = true; showContrast(); });
+}
+document.getElementById("p-swap").addEventListener("click", () => {
+  [pickA.value, pickB.value] = [pickB.value, pickA.value];
+  coloursChosen = true;
+  showContrast();
+});
+showContrast();
+
 document.getElementById("photo-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const form = ev.target;
@@ -34,6 +79,7 @@ document.getElementById("photo-form").addEventListener("submit", async (ev) => {
   showError(err, null);
   const data = new FormData();
   for (const [k, v] of new FormData(form).entries()) {
+    if ((k === "colour_a" || k === "colour_b") && !coloursChosen) continue;  // let the server pick
     if (v instanceof File || String(v).trim() !== "") data.append(k, v);
   }
   go.disabled = true;

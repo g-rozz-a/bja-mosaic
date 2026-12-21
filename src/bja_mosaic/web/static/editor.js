@@ -1,4 +1,4 @@
-import { api, drawChart, el, param, showError } from "/static/common.js";
+import { api, contrastMessage, contrastRatio, drawChart, el, param, showError } from "/static/common.js";
 
 const id = param("id");
 const errBox = document.getElementById("error");
@@ -179,6 +179,7 @@ function fillSettings() {
   form.technique.value = s.technique;
   form.row_method.value = s.row_method;
   form.row_start.value = s.row_start;
+  form.foundation.value = s.foundation;
   form.edge_stitches.value = String(s.edge_stitches);
   form.finishing.value = s.finishing;
   form.left_handed.checked = s.left_handed;
@@ -186,12 +187,30 @@ function fillSettings() {
   form.name_b.value = s.colour_names[1];
   form.hex_a.value = s.colour_hex[0];
   form.hex_b.value = s.colour_hex[1];
+  showContrast();
 }
+function showContrast() {
+  const ratio = contrastRatio(form.hex_a.value, form.hex_b.value);
+  const p = document.getElementById("s-contrast");
+  p.textContent = contrastMessage(ratio);
+  p.className = ratio < 2 ? "warn" : "hint";
+}
+form.hex_a.addEventListener("input", showContrast);
+form.hex_b.addEventListener("input", showContrast);
+document.getElementById("s-swap").addEventListener("click", () => {
+  [form.hex_a.value, form.hex_b.value] = [form.hex_b.value, form.hex_a.value];
+  // Swap the names too, unless they are still the plain "Colour A" / "Colour B" labels.
+  const defaults = form.name_a.value === "Colour A" && form.name_b.value === "Colour B";
+  if (!defaults) [form.name_a.value, form.name_b.value] = [form.name_b.value, form.name_a.value];
+  showContrast();
+  form.dispatchEvent(new Event("change"));
+});
 form.addEventListener("change", () => {
   const settings = {
     technique: form.technique.value,
     row_method: form.row_method.value,
     row_start: form.row_start.value,
+    foundation: form.foundation.value,
     edge_stitches: Number(form.edge_stitches.value),
     finishing: form.finishing.value,
     left_handed: form.left_handed.checked,

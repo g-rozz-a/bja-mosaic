@@ -33,6 +33,17 @@
           <div><label for="p-rows">Rows <span class="hint">blank = keep photo shape</span></label>
             <input id="p-rows" name="rows" type="number" min="4" max="600"></div>
         </div>
+        <fieldset class="yarns">
+          <legend>Yarn colours <span class="hint" id="yarn-hint">Choose a photo and we'll pick its two main colours. Tap a colour to change it.</span></legend>
+          <div class="row">
+            <div><label for="p-ca">Background (Colour A)</label>
+              <input id="p-ca" name="colour_a" type="color" value="#1f3a2b"></div>
+            <div><label for="p-cb">Design (Colour B)</label>
+              <input id="p-cb" name="colour_b" type="color" value="#f2b233"></div>
+            <div><button type="button" class="secondary" id="p-swap">Swap</button></div>
+          </div>
+          <p id="contrast" class="hint"></p>
+        </fieldset>
         <details>
           <summary>More options</summary>
           <div class="row">

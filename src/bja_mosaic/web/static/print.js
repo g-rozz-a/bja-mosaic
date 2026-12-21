@@ -19,7 +19,7 @@ async function start() {
   document.getElementById("title").textContent = project.name;
   const width = pat.front[0].length;
   document.getElementById("summary").textContent =
-    `${width} stitches (including ${s.edge_stitches} edge stitch${s.edge_stitches > 1 ? "es" : ""} each side) × ` +
+    `${width} stitches (including ${s.edge_stitches} border stitch${s.edge_stitches > 1 ? "es" : ""} each side) × ` +
     `${pat.rows.length} rows. ${s.colour_names[0]} on odd rows, ${s.colour_names[1]} on even rows. ` +
     `${s.technique === "reversible" ? "Reversible" : "Standard"} overlay mosaic.`;
   if (!pat.ok) {

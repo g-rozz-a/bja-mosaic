@@ -7,7 +7,7 @@ import re
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..photo import MAX_ROWS, MAX_STITCHES
-from ..settings import Finishing, RowMethod, RowStart, Technique
+from ..settings import Finishing, Foundation, RowMethod, RowStart, Technique
 
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -16,6 +16,7 @@ class ProjectSettings(BaseModel):
     technique: Technique = Technique.STANDARD
     row_method: RowMethod = RowMethod.CUT
     row_start: RowStart = RowStart.STANDING_SC
+    foundation: Foundation = Foundation.FSC
     finishing: Finishing = Finishing.FRINGE
     edge_stitches: int = Field(1, ge=1, le=3)
     left_handed: bool = False
