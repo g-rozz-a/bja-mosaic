@@ -53,10 +53,26 @@ async function refreshPattern() {
   drawChart(document.getElementById("front"), pat.front, colors(), { cell: 3 });
   document.getElementById("back-wrap").hidden = !pat.back;
   if (pat.back) drawChart(document.getElementById("back"), pat.back, colors(), { cell: 3 });
-  const rowsBox = document.getElementById("rows");
-  rowsBox.replaceChildren(...pat.rows.slice().reverse().map((r) =>
-    el("p", { title: r.text }, el("strong", { text: `Row ${r.number}: ` }), r.plain)));
+  lastRows = pat.rows;
+  showRows();
   render();
+}
+
+// ----- written pattern: plain English or shorthand ---------------------------------
+let lastRows = [];
+let rowWords = localStorage.getItem("mosaic-row-words") === "short" ? "short" : "plain";
+function showRows() {
+  document.getElementById("w-plain").setAttribute("aria-pressed", String(rowWords === "plain"));
+  document.getElementById("w-short").setAttribute("aria-pressed", String(rowWords === "short"));
+  document.getElementById("rows").replaceChildren(...lastRows.slice().reverse().map((r) =>
+    el("p", {}, el("strong", { text: `Row ${r.number}: ` }), rowWords === "plain" ? r.plain : r.text)));
+}
+for (const [btn, words] of [["w-plain", "plain"], ["w-short", "short"]]) {
+  document.getElementById(btn).addEventListener("click", () => {
+    rowWords = words;
+    localStorage.setItem("mosaic-row-words", words);
+    showRows();
+  });
 }
 
 // ----- automatic fixing -------------------------------------------------------------

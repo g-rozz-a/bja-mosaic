@@ -37,8 +37,14 @@
       <div class="canvas-wrap"><canvas id="chart"></canvas></div>
       <p id="status" class="status"></p>
       <section class="card written">
-        <h2>Written pattern</h2>
-        <div id="rows" class="rows-list"></div>
+        <div class="written-head">
+          <h2>Written pattern</h2>
+          <div class="seg" role="group" aria-label="How to show the rows">
+            <button type="button" id="w-plain" aria-pressed="true">Plain English</button>
+            <button type="button" id="w-short" aria-pressed="false">Shorthand</button>
+          </div>
+        </div>
+        <div class="rows-scroll"><div id="rows" class="rows-list"></div></div>
       </section>
     </section>
     <aside>

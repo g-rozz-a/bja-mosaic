@@ -124,8 +124,20 @@ fieldset.yarns legend .hint { display: block; }
 .preview canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
 .rows-list { font-size: .93rem; max-height: 26rem; overflow: auto; }
 .rows-list p { margin: .45rem 0; padding-left: .6rem; border-left: 4px solid var(--line); }
-.card.written { margin-top: 1rem; }
-.card.written .rows-list { max-height: 32rem; }
+/* The left column stretches to match the side panel; the written pattern fills what's left
+   and scrolls inside, with its heading and toggle staying in view. */
+.editor > section:first-child { display: flex; flex-direction: column; align-self: stretch; }
+.card.written { margin-top: .5rem; flex: 1 1 auto; display: flex; flex-direction: column; min-height: 22rem; }
+.written-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem;
+  padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
+.written-head h2 { margin: 0; }
+.rows-scroll { position: relative; flex: 1 1 auto; min-height: 18rem; }
+.card.written .rows-list { position: absolute; inset: 0; max-height: none; overflow: auto; padding-right: .3rem; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.seg button { border: 0; border-radius: 0; margin: 0; padding: .35rem .8rem; background: transparent; color: inherit;
+  font-weight: 600; box-shadow: none; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent, #2c5e4a); color: #fff; }
 
 /* ----- follow along ----- */
 .follow-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
@@ -148,9 +160,14 @@ fieldset.yarns legend .hint { display: block; }
 .follow-chart canvas { image-rendering: pixelated; }
 #jump { width: 7rem; font-size: 1.2rem; }
 
-body.login { background: var(--accent-dark); }
+body.login { background: var(--accent-dark); min-height: 100vh; margin: 0; padding: 1px 1rem; box-sizing: border-box; }
 body.login .card { box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
 body.login h1 { margin-top: 0; }
+body.login main.card { padding: 2rem 2rem 1.75rem; }
+body.login form { display: flex; flex-direction: column; gap: .5rem; margin-top: 1.25rem; }
+body.login form label { margin: 0; }
+body.login form input { padding: .7rem .8rem; font-size: 1.1rem; letter-spacing: .05em; }
+body.login form button { margin-top: 1rem; width: 100%; padding: .75rem 1.1rem; font-size: 1.05rem; }
 
 /* ===== printable pattern ===== */
 .print-controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
