@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 /* Mosaic maker: warm, high-contrast, tablet-friendly. No external fonts or assets. */
 :root {
   --ink: #1c211e;
@@ -123,6 +124,8 @@ fieldset.yarns legend .hint { display: block; }
 .preview canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; }
 .rows-list { font-size: .93rem; max-height: 26rem; overflow: auto; }
 .rows-list p { margin: .45rem 0; padding-left: .6rem; border-left: 4px solid var(--line); }
+.card.written { margin-top: 1rem; }
+.card.written .rows-list { max-height: 32rem; }
 
 /* ----- follow along ----- */
 .follow-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
