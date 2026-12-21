@@ -263,3 +263,42 @@ def test_photo_preview_converts_without_saving(signed_in):
     old = signed_in.post("/api/projects/from-photo", files=files, headers=H,
                          data={"name": "Old way", "width": "40", "style": "silhouette"})
     assert old.status_code == 200
+
+
+# ----- desktop (Mac app) mode ------------------------------------------------------------
+
+
+def test_desktop_mode_signs_in_only_with_the_launch_secret(tmp_path):
+    token = "t" * 40
+    app = create_app(tmp_path, desktop_token=token)
+    with TestClient(app, base_url="http://testserver") as c:
+        assert c.get("/", follow_redirects=False).headers["location"] == "/login"
+        assert c.get("/desktop-login?token=wrong", follow_redirects=False).status_code == 403
+        assert c.get("/", follow_redirects=False).status_code == 303
+        r = c.get(f"/desktop-login?token={token}", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/"
+        assert c.get("/").status_code == 200
+        assert c.get("/api/app-info").json() == {"desktop": True}
+    assert not (tmp_path / "access-code.txt").exists()  # no access code in the Mac app
+    with pytest.raises(ValueError):
+        create_app(tmp_path, desktop_token="short")
+
+
+def test_desktop_login_does_not_exist_in_the_web_version(signed_in):
+    assert signed_in.get("/desktop-login?token=x", follow_redirects=False).status_code == 404
+    assert signed_in.get("/api/app-info").json() == {"desktop": False}
+
+
+def test_desktop_server_listens_only_on_this_computer(tmp_path):
+    import httpx
+    from bja_mosaic.desktop import start_server
+
+    token = "d" * 40
+    server, port = start_server(tmp_path, token)
+    try:
+        assert server.servers[0].sockets[0].getsockname()[0] == "127.0.0.1"
+        with httpx.Client(base_url=f"http://127.0.0.1:{port}", follow_redirects=True, trust_env=False) as c:
+            assert c.get(f"/desktop-login?token={token}").status_code == 200
+            assert c.get("/api/projects", headers=H).json() == []
+    finally:
+        server.should_exit = True

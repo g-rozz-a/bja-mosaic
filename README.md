@@ -130,3 +130,27 @@ row above covers this square".
   stitches by 600 rows.
 - iPhone HEIC photos aren't supported yet. Export them as JPEG first, or we can add
   `pillow-heif` later.
+
+## Mac app
+
+Tidy Mosaics also runs as a normal Mac app, in its own window, with nothing to type to get in.
+
+- It is the same app, started by `python -m bja_mosaic.desktop` and shown in a native
+  WebKit window via [pywebview](https://pywebview.flowrl.com/).
+- Its built-in server listens only on `127.0.0.1`, on a free port picked at each launch, so
+  nothing on the network can reach it. Instead of the access code, each launch makes a new
+  random secret that only the app's window knows (`/desktop-login`, desktop mode only).
+- Patterns are kept in `~/Library/Application Support/Tidy Mosaics`, separate from the
+  home-network server's folder.
+- Printing and "Save as PDF" use the normal macOS print dialog.
+
+Building it (needs a Mac; the app matches the Mac that builds it):
+
+```sh
+packaging/macos/build.sh      # tests, icon, PyInstaller, self-test, then dist/TidyMosaics-<version>-<arch>.dmg
+```
+
+Or let GitHub build it: Actions > "Mac app" > Run workflow, then download the .dmg for Apple
+Silicon or Intel from the run's page. Builds are not signed with an Apple Developer ID, so the
+first time it's opened on a Mac, macOS asks for confirmation (System Settings > Privacy &
+Security > Open Anyway).

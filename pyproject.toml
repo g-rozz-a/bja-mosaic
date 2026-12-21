@@ -18,6 +18,10 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "httpx>=0.28"]
+desktop = ["pywebview>=6.2"]
+
+[project.scripts]
+tidy-mosaics = "bja_mosaic.desktop:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -1,5 +1,8 @@
 import { api, contrastRatio, contrastMessage, drawChart, el, showError } from "/static/common.js";
 
+// In the Mac app there is no access code, so there is nothing to sign out of.
+api("/api/app-info").then((info) => { if (info.desktop) document.getElementById("signout").hidden = true; }).catch(() => {});
+
 const list = document.getElementById("projects");
 const empty = document.getElementById("empty");
 

@@ -1,0 +1,45 @@
+name: Mac app
+
+# Builds the Mac app on GitHub's Mac machines and keeps the .dmg files as a download on the
+# run's page for 14 days. Runs when started by hand (Actions > Mac app > Run workflow), when
+# a version tag like v0.2.0 is pushed, and on pull requests that touch the Mac app itself.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "packaging/macos/**"
+      - "src/bja_mosaic/desktop.py"
+      - ".github/workflows/macos-app.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15         # Apple Silicon (M1 and later)
+          - runner: macos-15-intel   # Intel Macs
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the app and disk image
+        run: PYTHON=python packaging/macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TidyMosaics-${{ matrix.runner }}
+          path: |
+            dist/*.dmg
+            dist/*.dmg.sha256
+          retention-days: 14
+          if-no-files-found: error

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import secrets
 from pathlib import Path
 from typing import Annotated
 
@@ -98,9 +99,18 @@ def pattern_settings(s: ProjectSettings) -> PatternSettings:
     )
 
 
-def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
+def create_app(data_dir: Path, access_code: str | None = None, desktop_token: str | None = None) -> FastAPI:
+    """Build the app.
+
+    desktop_token: set by the Mac app. The app's own window signs in by opening
+    /desktop-login with this one-time-per-launch secret; there is no access code to type
+    and no "Sign out". The server must then only listen on 127.0.0.1.
+    """
     data_dir = Path(data_dir)
-    code = access_code or load_or_create_code(data_dir)
+    if desktop_token is not None and len(desktop_token) < 32:
+        raise ValueError("desktop_token must be a long random secret")
+    code = access_code or desktop_token or load_or_create_code(data_dir)
+    public_paths = PUBLIC_PATHS | ({"/desktop-login"} if desktop_token else set())
     store = ProjectStore(data_dir)
     sessions = Sessions(SESSION_SECONDS)
     limiter = LoginLimiter()
@@ -131,7 +141,7 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
                 return JSONResponse({"detail": "Missing request header."}, 403)
 
         path = request.url.path
-        if path not in PUBLIC_PATHS and not sessions.valid(request.cookies.get(SESSION_COOKIE)):
+        if path not in public_paths and not sessions.valid(request.cookies.get(SESSION_COOKIE)):
             if path.startswith("/api/"):
                 return JSONResponse({"detail": "Please sign in."}, 401)
             return RedirectResponse("/login", 303)
@@ -156,12 +166,26 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
             limiter.fail(client)
             return RedirectResponse("/login?e=1", 303)
         limiter.reset(client)
+        return start_session(request)
+
+    def start_session(request: Request) -> RedirectResponse:
         resp = RedirectResponse("/", 303)
         resp.set_cookie(
             SESSION_COOKIE, sessions.create(), max_age=SESSION_SECONDS,
             httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/",
         )
         return resp
+
+    if desktop_token:
+        @app.get("/desktop-login")
+        def desktop_login(request: Request, token: str = ""):
+            if not secrets.compare_digest(token.encode(), desktop_token.encode()):
+                return HTMLResponse("Please open Tidy Mosaics from its app icon.", 403)
+            return start_session(request)
+
+    @app.get("/api/app-info")
+    def app_info():
+        return {"desktop": bool(desktop_token)}
 
     @app.post("/logout")
     def logout(request: Request):
