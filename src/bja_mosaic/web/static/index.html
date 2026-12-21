@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaic maker</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/index.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>Mosaic maker</h1>
+  <nav><form method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form></nav>
+</header>
+<main>
+  <section class="card">
+    <h2>Your patterns</h2>
+    <p id="empty" class="hint" hidden>No patterns yet. Make one from a photo below.</p>
+    <div id="projects" class="projects"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>New pattern from a photo</h2>
+      <form id="photo-form">
+        <label for="photo">Photo <span class="hint">Bold, high-contrast pictures work best.</span></label>
+        <input id="photo" name="photo" type="file" accept="image/*" required>
+        <label for="p-name">Pattern name</label>
+        <input id="p-name" name="name" maxlength="80" required>
+        <div class="row">
+          <div><label for="p-width">Width (stitches)</label>
+            <input id="p-width" name="width" type="number" min="4" max="400" value="120" required></div>
+          <div><label for="p-rows">Rows <span class="hint">blank = keep photo shape</span></label>
+            <input id="p-rows" name="rows" type="number" min="4" max="600"></div>
+        </div>
+        <details>
+          <summary>More options</summary>
+          <div class="row">
+            <div><label for="p-technique">Technique</label>
+              <select id="p-technique" name="technique">
+                <option value="standard">Standard overlay</option>
+                <option value="reversible">Reversible overlay</option>
+              </select></div>
+            <div><label for="p-light">Light parts become</label>
+              <select id="p-light" name="light">
+                <option value="auto">Automatic (background = Colour A)</option>
+                <option value="A">Colour A</option>
+                <option value="B">Colour B</option>
+              </select></div>
+          </div>
+          <div class="row">
+            <div><label for="p-gs">Gauge: stitches <span class="hint">in your swatch</span></label>
+              <input id="p-gs" name="gauge_stitches" type="number" step="0.5" min="1" max="100"></div>
+            <div><label for="p-gr">Gauge: rows <span class="hint">same size square</span></label>
+              <input id="p-gr" name="gauge_rows" type="number" step="0.5" min="1" max="100"></div>
+            <div><label for="p-thr">Light/dark split <span class="hint">0-255, blank = auto</span></label>
+              <input id="p-thr" name="threshold" type="number" min="0" max="255"></div>
+          </div>
+        </details>
+        <details>
+          <summary>Add lettering</summary>
+          <label for="p-text">Text <span class="hint">type \n for a new line</span></label>
+          <input id="p-text" name="text" maxlength="200">
+          <div class="row">
+            <div><label for="p-th">Letter height (rows)</label>
+              <input id="p-th" name="text_height" type="number" min="7" max="140" step="7" value="14"></div>
+            <div><label for="p-tp">Position</label>
+              <select id="p-tp" name="text_position">
+                <option>bottom</option><option>top</option><option>center</option>
+                <option>bottom-left</option><option>bottom-right</option>
+                <option>top-left</option><option>top-right</option><option>left</option><option>right</option>
+              </select></div>
+          </div>
+          <div class="row">
+            <div><label for="p-tc">Letter colour</label>
+              <select id="p-tc" name="text_colour">
+                <option value="auto">Automatic</option><option value="A">Colour A</option><option value="B">Colour B</option>
+              </select></div>
+            <div><label for="p-tb">Solid box around text <span class="hint">stitches, 0 = none</span></label>
+              <input id="p-tb" name="text_box" type="number" min="0" max="10" value="0"></div>
+          </div>
+        </details>
+        <p><button type="submit" id="photo-go">Make the chart</button></p>
+        <p id="photo-error" class="error" hidden></p>
+        <p class="hint">The photo is processed on this computer and is not saved or sent anywhere. Only the finished chart is kept.</p>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>New blank chart</h2>
+      <form id="blank-form">
+        <label for="b-name">Pattern name</label>
+        <input id="b-name" name="name" maxlength="80" required>
+        <div class="row">
+          <div><label for="b-width">Width (stitches)</label>
+            <input id="b-width" name="width" type="number" min="4" max="400" value="40" required></div>
+          <div><label for="b-rows">Rows</label>
+            <input id="b-rows" name="rows" type="number" min="4" max="600" value="40" required></div>
+        </div>
+        <p><button type="submit">Create</button></p>
+        <p id="blank-error" class="error" hidden></p>
+      </form>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,258 @@
+"""The FastAPI application."""
+
+from __future__ import annotations
+
+import io
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from ..chart import Chart
+from ..instructions import build_pattern
+from ..photo import ANCHORS, PhotoOptions, TextOverlay, make_crochetable, photo_to_chart
+from ..settings import PatternSettings, Technique
+from .models import BlankProject, Project, ProjectSettings, ProjectUpdate
+from .security import (
+    SECURITY_HEADERS, SESSION_COOKIE, LoginLimiter, Sessions, code_matches, load_or_create_code,
+)
+from .store import NotFound, ProjectStore
+
+STATIC = Path(__file__).parent / "static"
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
+SESSION_SECONDS = 30 * 24 * 3600
+PUBLIC_PATHS = {"/login", "/static/style.css"}
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+LOGIN_PAGE = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mosaic maker: sign in</title><link rel="stylesheet" href="/static/style.css"></head>
+<body class="login"><main class="card narrow">
+<h1>Mosaic maker</h1>
+<p>Enter the access code shown on the computer running the app.</p>
+{error}
+<form method="post" action="/login">
+<label for="code">Access code</label>
+<input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus>
+<button type="submit">Sign in</button>
+</form></main></body></html>"""
+
+
+def pattern_settings(s: ProjectSettings) -> PatternSettings:
+    return PatternSettings(
+        technique=s.technique, row_method=s.row_method, row_start=s.row_start,
+        finishing=s.finishing, edge_stitches=s.edge_stitches, left_handed=s.left_handed,
+        colour_names=s.colour_names,
+    )
+
+
+def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
+    data_dir = Path(data_dir)
+    code = access_code or load_or_create_code(data_dir)
+    store = ProjectStore(data_dir)
+    sessions = Sessions(SESSION_SECONDS)
+    limiter = LoginLimiter()
+
+    app = FastAPI(title="bja-mosaic", docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.access_code = code
+
+    # ----- middleware: headers, size limit, same-origin checks, sign-in --------------
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        response = await _guard(request, call_next)
+        for k, v in SECURITY_HEADERS.items():
+            response.headers.setdefault(k, v)
+        return response
+
+    async def _guard(request: Request, call_next):
+        length = request.headers.get("content-length")
+        if length and (not length.isdigit() or int(length) > MAX_UPLOAD_BYTES + 64 * 1024):
+            return JSONResponse({"detail": "That upload is too large (20 MB limit)."}, 413)
+
+        if request.method in UNSAFE_METHODS:
+            origin = request.headers.get("origin")
+            host = request.headers.get("host", "")
+            if origin and origin.split("://", 1)[-1] != host:
+                return JSONResponse({"detail": "Cross-site request refused."}, 403)
+            if request.url.path.startswith("/api/") and request.headers.get("x-mosaic") != "1":
+                return JSONResponse({"detail": "Missing request header."}, 403)
+
+        path = request.url.path
+        if path not in PUBLIC_PATHS and not sessions.valid(request.cookies.get(SESSION_COOKIE)):
+            if path.startswith("/api/"):
+                return JSONResponse({"detail": "Please sign in."}, 401)
+            return RedirectResponse("/login", 303)
+        return await call_next(request)
+
+    # ----- sign in / out ---------------------------------------------------------------------
+
+    @app.get("/login", response_class=HTMLResponse)
+    def login_page(e: str | None = None):
+        messages = {
+            "1": '<p class="error">That code didn\'t match. Please try again.</p>',
+            "2": '<p class="error">Too many tries. Please wait 15 minutes.</p>',
+        }
+        return LOGIN_PAGE.format(error=messages.get(e or "", ""))
+
+    @app.post("/login")
+    def login(request: Request, code_given: Annotated[str, Form(alias="code", max_length=100)]):
+        client = request.client.host if request.client else "unknown"
+        if limiter.blocked(client):
+            return RedirectResponse("/login?e=2", 303)
+        if not code_matches(code_given, code):
+            limiter.fail(client)
+            return RedirectResponse("/login?e=1", 303)
+        limiter.reset(client)
+        resp = RedirectResponse("/", 303)
+        resp.set_cookie(
+            SESSION_COOKIE, sessions.create(), max_age=SESSION_SECONDS,
+            httponly=True, samesite="strict", secure=request.url.scheme == "https", path="/",
+        )
+        return resp
+
+    @app.post("/logout")
+    def logout(request: Request):
+        sessions.end(request.cookies.get(SESSION_COOKIE))
+        resp = RedirectResponse("/login", 303)
+        resp.delete_cookie(SESSION_COOKIE, path="/")
+        return resp
+
+    # ----- pages -------------------------------------------------------------------------------
+
+    for page in ("index", "editor", "follow", "print"):
+        route = "/" if page == "index" else f"/{page}"
+
+        def serve(_p: str = page) -> FileResponse:
+            return FileResponse(STATIC / f"{_p}.html", media_type="text/html")
+
+        app.get(route, include_in_schema=False)(serve)
+
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+    # ----- projects API ---------------------------------------------------------------------------
+
+    def _get(project_id: str) -> Project:
+        try:
+            return store.get(project_id)
+        except NotFound:
+            raise HTTPException(404, "Project not found.") from None
+
+    @app.get("/api/projects")
+    def list_projects():
+        return [
+            {"id": p.id, "name": p.name, "width": len(p.chart[0]), "rows": len(p.chart),
+             "current_row": p.current_row, "updated": p.updated, "technique": p.settings.technique}
+            for p in store.list()
+        ]
+
+    @app.post("/api/projects/blank")
+    def new_blank(body: BlankProject):
+        chart = Chart.from_rows([[r % 2] * body.width for r in range(body.rows)])
+        now = store.now()
+        p = Project(id=store.new_id(), name=body.name, chart=chart.to_strings(), created=now, updated=now)
+        return store.save(p)
+
+    @app.post("/api/projects/from-photo")
+    def new_from_photo(
+        photo: Annotated[UploadFile, File()],
+        name: Annotated[str, Form(min_length=1, max_length=80)],
+        width: Annotated[int, Form(ge=4, le=400)],
+        rows: Annotated[int | None, Form(ge=4, le=600)] = None,
+        gauge_stitches: Annotated[float | None, Form(gt=0, le=100)] = None,
+        gauge_rows: Annotated[float | None, Form(gt=0, le=100)] = None,
+        threshold: Annotated[int | None, Form(ge=0, le=255)] = None,
+        light: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+        technique: Annotated[Technique, Form()] = Technique.STANDARD,
+        text: Annotated[str | None, Form(max_length=200)] = None,
+        text_height: Annotated[int, Form(ge=7, le=140)] = 14,
+        text_position: Annotated[str, Form()] = "bottom",
+        text_colour: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+        text_box: Annotated[int, Form(ge=0, le=10)] = 0,
+    ):
+        data = photo.file.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
+            raise HTTPException(413, "That photo is too large (20 MB limit).")
+        if text_position not in ANCHORS:
+            raise HTTPException(422, "Unknown text position.")
+        gauge = (gauge_stitches, gauge_rows) if gauge_stitches and gauge_rows else None
+        texts = ()
+        if text and text.strip():
+            texts = (TextOverlay(text.strip().replace("\\n", "\n"), height_rows=text_height,
+                                 position=text_position, colour=text_colour, box=text_box),)
+        try:
+            opts = PhotoOptions(width=width, rows=rows, gauge=gauge, threshold=threshold,
+                                light_colour=light, technique=technique, texts=texts)
+            result = photo_to_chart(io.BytesIO(data), opts)
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except OSError:
+            raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
+        now = store.now()
+        p = Project(id=store.new_id(), name=name, chart=result.chart.to_strings(),
+                    settings=ProjectSettings(technique=technique), created=now, updated=now)
+        store.save(p)
+        return {"project": p, "changed": result.changed, "before": result.target.to_strings(),
+                "threshold": result.threshold}
+
+    @app.get("/api/projects/{project_id}")
+    def get_project(project_id: str):
+        return _get(project_id)
+
+    @app.put("/api/projects/{project_id}")
+    def update_project(project_id: str, body: ProjectUpdate):
+        p = _get(project_id)
+        changes = body.model_dump(exclude_none=True)
+        if "settings" in changes:
+            changes["settings"] = body.settings
+        updated = p.model_copy(update={**changes, "updated": store.now()})
+        updated = Project.model_validate(updated.model_dump())  # re-check limits
+        return store.save(updated)
+
+    @app.delete("/api/projects/{project_id}")
+    def delete_project(project_id: str):
+        try:
+            store.delete(project_id)
+        except NotFound:
+            raise HTTPException(404, "Project not found.") from None
+        return Response(status_code=204)
+
+    @app.post("/api/projects/{project_id}/fix")
+    def fix_project(project_id: str):
+        import numpy as np
+
+        p = _get(project_id)
+        chart = Chart.from_strings(p.chart)
+        before = np.array(chart.cells)
+        fixed = make_crochetable(before, technique=p.settings.technique)
+        changed = sorted((int(r) + 1, int(c) + 1) for r, c in np.argwhere(fixed != before))
+        p = p.model_copy(update={"chart": Chart.from_rows(fixed.tolist()).to_strings(), "updated": store.now()})
+        store.save(p)
+        return {"project": p, "changed": changed}
+
+    @app.get("/api/projects/{project_id}/pattern")
+    def get_pattern(project_id: str):
+        p = _get(project_id)
+        chart = Chart.from_strings(p.chart)
+        settings = pattern_settings(p.settings)
+        pat = build_pattern(chart, settings)
+        return {
+            "ok": pat.ok,
+            "problems": [{"row": x.row, "column": x.column, "rule": x.rule, "message": x.message}
+                         for x in pat.problems],
+            "rows": [{"number": r.number, "colour": r.colour, "text": r.text,
+                      "stitches": list(r.stitches), "stitch_count": r.stitch_count} for r in pat.rows],
+            "notes": list(pat.notes),
+            "abbreviations": pat.abbreviations,
+            "stitch_guide": pat.stitch_guide,
+            "finishing": pat.finishing,
+            "front": chart.with_edges(settings.edge_stitches).to_strings(),
+            "back": (chart.back_view().with_edges(settings.edge_stitches).to_strings()
+                     if settings.technique is Technique.REVERSIBLE else None),
+            "tails": pat.tails,
+        }
+
+    return app

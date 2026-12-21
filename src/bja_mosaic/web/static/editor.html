@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edit pattern · Mosaic maker</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/editor.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1><a href="/">Mosaic maker</a></h1>
+  <input id="name" aria-label="Pattern name" maxlength="80">
+  <nav>
+    <a id="to-follow" class="button secondary" href="#">Follow along</a>
+    <a id="to-print" class="button secondary" href="#">Print</a>
+  </nav>
+</header>
+<main>
+  <p id="error" class="error" hidden></p>
+  <div class="editor">
+    <section>
+      <div class="toolbar">
+        <button class="tool secondary" id="tool-a" type="button" aria-pressed="true"><span class="swatch" id="sw-a"></span> Paint A</button>
+        <button class="tool secondary" id="tool-b" type="button" aria-pressed="false"><span class="swatch" id="sw-b"></span> Paint B</button>
+        <button class="tool secondary" id="tool-t" type="button" aria-pressed="false">Swap colour</button>
+        <label class="hint" for="zoom">Zoom</label>
+        <input id="zoom" type="range" min="2" max="24" value="8">
+        <button id="undo" class="secondary" type="button" disabled>Undo</button>
+        <button id="fix" type="button">Fix automatically</button>
+      </div>
+      <div id="before-bar" class="toolbar" hidden>
+        <label class="hint"><input type="checkbox" id="show-before"> Show the photo before it was made crochetable</label>
+        <span class="hint">Pink dots mark squares that were changed.</span>
+      </div>
+      <div class="canvas-wrap"><canvas id="chart"></canvas></div>
+      <p id="status" class="status"></p>
+    </section>
+    <aside>
+      <section class="card">
+        <h2>Can it be crocheted?</h2>
+        <p id="ok" class="ok" hidden>Yes, every square follows the overlay mosaic rules.</p>
+        <div id="bad" hidden>
+          <p class="error" id="bad-count"></p>
+          <p class="hint">Problem squares are outlined in red. "Fix automatically" changes as few squares as possible.</p>
+          <ul id="problems" class="problems"></ul>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Settings</h2>
+        <form id="settings">
+          <label for="s-technique">Technique</label>
+          <select id="s-technique" name="technique">
+            <option value="standard">Standard overlay (design on the front)</option>
+            <option value="reversible">Reversible overlay (design on both sides)</option>
+          </select>
+          <label for="s-row_method">Rows</label>
+          <select id="s-row_method" name="row_method">
+            <option value="cut">Cut the yarn each row (classic, recommended)</option>
+            <option value="continuous">Don't cut: carry the yarn back</option>
+          </select>
+          <label for="s-row_start">Starting each row</label>
+          <select id="s-row_start" name="row_start">
+            <option value="standing_sc">Standing single crochet (recommended)</option>
+            <option value="sl_st_ch1">Slip stitch, chain 1</option>
+          </select>
+          <div class="row">
+            <div><label for="s-edge">Edge stitches each side</label>
+              <select id="s-edge" name="edge_stitches"><option>1</option><option>2</option><option>3</option></select></div>
+            <div><label for="s-finishing">Tails</label>
+              <select id="s-finishing" name="finishing">
+                <option value="fringe">Leave as fringe</option>
+                <option value="border">Hide in a border</option>
+                <option value="weave">Weave in</option>
+              </select></div>
+          </div>
+          <label><input type="checkbox" id="s-left" name="left_handed"> I crochet left-handed</label>
+          <div class="row">
+            <div><label for="s-na">Colour A name</label><input id="s-na" name="name_a" maxlength="30"></div>
+            <div><label for="s-ha">Colour A</label><input id="s-ha" name="hex_a" type="color"></div>
+          </div>
+          <div class="row">
+            <div><label for="s-nb">Colour B name</label><input id="s-nb" name="name_b" maxlength="30"></div>
+            <div><label for="s-hb">Colour B</label><input id="s-hb" name="hex_b" type="color"></div>
+          </div>
+        </form>
+      </section>
+      <section class="card preview">
+        <h2>Preview</h2>
+        <p class="hint">Front, with edge stitches</p>
+        <canvas id="front"></canvas>
+        <div id="back-wrap" hidden>
+          <p class="hint">Back (as seen from behind)</p>
+          <canvas id="back"></canvas>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Written pattern</h2>
+        <div id="rows" class="rows-list"></div>
+      </section>
+    </aside>
+  </div>
+</main>
+</body>
+</html>
