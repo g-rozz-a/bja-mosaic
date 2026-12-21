@@ -8,13 +8,22 @@ version = "0.1.0"
 description = "Turn photos and charts into row-by-row overlay mosaic crochet patterns."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["pillow>=11", "numpy>=1.26"]
+dependencies = [
+  "pillow>=11",
+  "numpy>=1.26",
+  "fastapi>=0.168",
+  "uvicorn>=0.58",
+  "python-multipart>=0.0.37",
+]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "httpx>=0.28"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"bja_mosaic.web" = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

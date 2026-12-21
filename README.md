@@ -2,7 +2,7 @@
 
 Turns a photo (with optional lettering) or a hand-drawn chart into a row-by-row
 **overlay mosaic crochet** pattern (US terms), for standard and reversible overlay mosaic.
-A web app and PDF export are planned next.
+It includes a small web app for use on your home network.
 
 ## Status
 
@@ -27,6 +27,30 @@ Step 2, photo and text to chart:
 - A "make it crochetable" pass fixes each column with a small dynamic program, changing as
   few squares as possible. Squares near the light/dark threshold are cheapest to change, and
   lettering is the most expensive. The preview marks every changed square.
+
+Step 3, the web app:
+
+- Start a pattern from a photo (with lettering) or from a blank chart.
+- The editor lets you paint squares and shows any that can't be crocheted outlined in red.
+  "Fix automatically" repairs them. It also shows front and back previews, the settings, and
+  the written rows as you go.
+- The follow-along page for a tablet shows one row at a time, with stitch groups you tap off,
+  the chart with the current row highlighted, and a saved place. It can keep the screen on.
+- The print page holds the full pattern, which you can save as a PDF from the browser's print
+  window.
+
+## Run the web app
+
+```bash
+python -m pip install -e .
+python -m bja_mosaic.web          # only this computer: http://127.0.0.1:8000
+python -m bja_mosaic.web --lan    # also other devices on your home Wi-Fi
+```
+
+It prints the address to open and the **access code**. The code is made once and kept in
+`~/bja-mosaic-data/access-code.txt`, readable only by you, along with your saved projects.
+Each device signs in once and stays signed in for 30 days. On Windows, allow Python
+through the firewall for **Private** networks only when asked.
 
 ## Try it
 
@@ -69,6 +93,16 @@ row above covers this square".
   above it to anchor.
 
 ## Privacy and safety
+
+- The web app needs the access code for every page and API call. Wrong codes are
+  rate-limited (8 tries per 15 minutes). Sessions are random tokens in HttpOnly,
+  SameSite=Strict cookies.
+- It answers only on this computer unless you start it with `--lan`. Never forward its
+  port on your router. On the home network, traffic is plain HTTP, so anyone able to snoop
+  your Wi-Fi could see it. That's fine for a trusted home network, but not for public Wi-Fi.
+- It uses strict browser security headers (a Content-Security-Policy that only allows this
+  app's own files, no framing, and no sniffing). There are no third-party scripts or fonts,
+  write requests must come from the app's own pages, and the API docs pages are turned off.
 
 - Photos are processed in memory on your own machine. Nothing is uploaded or stored apart
   from the output files you ask for.

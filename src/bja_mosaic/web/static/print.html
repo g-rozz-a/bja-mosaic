@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print · Mosaic maker</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/print.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1><a href="/">Mosaic maker</a></h1>
+  <nav>
+    <button id="print" type="button">Print or save as PDF</button>
+    <a id="to-edit" class="button secondary" href="#">Edit</a>
+  </nav>
+</header>
+<main class="print-page">
+  <p id="error" class="error" hidden></p>
+  <p class="hint no-print">Tip: in the print window choose "Save as PDF" to keep a copy. Charts look best in colour.</p>
+  <section class="card">
+    <h1 id="title"></h1>
+    <p id="summary"></p>
+    <p id="problems" class="error" hidden></p>
+    <h2>About this pattern</h2>
+    <ul id="notes"></ul>
+    <h2>Abbreviations (US terms)</h2>
+    <ul id="abbr"></ul>
+    <h2>Stitch guide</h2>
+    <ul id="guide"></ul>
+  </section>
+  <section class="card page-break">
+    <h2>Chart (front)</h2>
+    <p class="hint">Row 1 is at the bottom. Read each row from right to left (left to right if left-handed). Numbers every 10 rows and stitches.</p>
+    <img id="front" alt="Chart of the front">
+    <div id="back-wrap" hidden>
+      <h2>Back (as seen from behind)</h2>
+      <img id="back" alt="Chart of the back">
+    </div>
+  </section>
+  <section class="card page-break">
+    <h2>Instructions</h2>
+    <ol id="rows" class="rows"></ol>
+    <h2>Finishing</h2>
+    <p id="finishing"></p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow along · Mosaic maker</title>
+<link rel="stylesheet" href="/static/style.css">
+<script type="module" src="/static/follow.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1><a href="/">Mosaic maker</a></h1>
+  <span id="title"></span>
+  <nav>
+    <button id="wake" class="secondary" type="button" hidden>Keep screen on</button>
+    <a id="to-edit" class="button secondary" href="#">Edit</a>
+  </nav>
+</header>
+<main>
+  <p id="error" class="error" hidden></p>
+  <section class="card">
+    <div class="follow-head">
+      <div>
+        <div class="follow-row" id="row-title"></div>
+        <div class="follow-dir" id="row-dir"></div>
+      </div>
+      <div>
+        <label class="hint" for="jump">Go to row</label>
+        <input id="jump" type="number" min="1">
+      </div>
+    </div>
+    <div id="chips" class="chips" aria-label="Stitches in this row; tap each group as you finish it"></div>
+    <p class="hint">Tap each group of stitches as you finish it. Pink = mosaic double crochet; dashed = anchored double crochet.</p>
+    <details>
+      <summary>Full written row</summary>
+      <p class="follow-text" id="row-text"></p>
+    </details>
+  </section>
+  <section class="card follow-chart"><canvas id="chart"></canvas></section>
+  <div class="follow-nav">
+    <button id="prev" class="secondary" type="button">◀ Previous row</button>
+    <button id="next" type="button">Next row ▶</button>
+  </div>
+</main>
+</body>
+</html>
