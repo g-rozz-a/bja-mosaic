@@ -1,4 +1,4 @@
-import { api, contrastRatio, contrastMessage, el, showError } from "/static/common.js";
+import { api, contrastRatio, contrastMessage, drawChart, el, showError } from "/static/common.js";
 
 const list = document.getElementById("projects");
 const empty = document.getElementById("empty");
@@ -15,14 +15,27 @@ async function load() {
       load();
     });
     const kind = p.technique === "reversible" ? "reversible" : "standard";
+    const canvas = el("canvas", { "aria-hidden": "true" });
+    const dots = el("div", { class: "yarn-dots" }, ...p.colour_hex.map((hex, i) => {
+      const d = el("span", { class: "swatch", title: p.colour_names[i] });
+      d.style.background = hex;
+      return d;
+    }), el("span", { class: "meta", text: p.colour_names.join(" + ") }));
     list.append(el("article", { class: "card project" },
-      el("h3", { text: p.name }),
-      el("div", { class: "meta", text: `${p.width} stitches × ${p.rows} rows · ${kind} · on row ${p.current_row}` }),
-      el("div", { class: "actions" },
-        el("a", { class: "button", href: `/editor?id=${p.id}`, text: "Edit" }),
-        el("a", { class: "button secondary", href: `/follow?id=${p.id}`, text: "Follow along" }),
-        el("a", { class: "button secondary", href: `/print?id=${p.id}`, text: "Print" }),
-        del)));
+      el("a", { class: "thumb", href: `/editor?id=${p.id}`, "aria-label": `Edit ${p.name}` }, canvas),
+      el("div", { class: "body" },
+        el("h3", { text: p.name }),
+        el("div", { class: "meta", text: `${p.width} × ${p.rows} · ${kind} · on row ${p.current_row} of ${p.rows}` }),
+        dots,
+        el("div", { class: "actions" },
+          el("a", { class: "button", href: `/follow?id=${p.id}`, text: "Follow along" }),
+          el("a", { class: "button secondary", href: `/editor?id=${p.id}`, text: "Edit" }),
+          el("a", { class: "button secondary", href: `/print?id=${p.id}`, text: "Print" }),
+          del))));
+    api(`/api/projects/${p.id}`).then((full) => {
+      const cell = Math.max(1, Math.min(240 / full.chart[0].length, 190 / full.chart.length));
+      drawChart(canvas, full.chart, full.settings.colour_hex, { cell: Math.max(1, Math.floor(cell)) });
+    }).catch(() => {});
   }
 }
 

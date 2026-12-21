@@ -148,7 +148,8 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
     def list_projects():
         return [
             {"id": p.id, "name": p.name, "width": len(p.chart[0]), "rows": len(p.chart),
-             "current_row": p.current_row, "updated": p.updated, "technique": p.settings.technique}
+             "current_row": p.current_row, "updated": p.updated, "technique": p.settings.technique,
+             "colour_hex": p.settings.colour_hex, "colour_names": p.settings.colour_names}
             for p in store.list()
         ]
 
