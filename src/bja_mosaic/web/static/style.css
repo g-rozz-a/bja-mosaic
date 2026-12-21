@@ -330,7 +330,7 @@ table.rows tr.even td { background: #f6f6f4; }
 body:not(.login)::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: url("/static/login.jpg") 78% center / cover no-repeat;
-  opacity: .14; filter: saturate(.7);
+  opacity: .22; filter: saturate(.75);
 }
 body:not(.login) .card { background: rgba(255, 250, 244, .9); }
 body:not(.login) .follow-nav { background: rgba(246, 239, 228, .88); }
