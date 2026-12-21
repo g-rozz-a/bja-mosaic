@@ -37,7 +37,7 @@ def main(argv: list[str] | None = None) -> None:
 
     app = create_app(args.data)
     host = "0.0.0.0" if args.lan else "127.0.0.1"
-    print("\n  Mosaic maker is starting.")
+    print("\n  Tidy Mosaics is starting.")
     print(f"  On this computer:  http://127.0.0.1:{args.port}")
     if args.lan:
         ip = lan_address()

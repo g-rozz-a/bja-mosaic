@@ -21,7 +21,7 @@ class ProjectSettings(BaseModel):
     edge_stitches: int = Field(1, ge=1, le=3)
     left_handed: bool = False
     color_names: tuple[str, str] = ("Color A", "Color B")
-    color_hex: tuple[str, str] = ("#1f3a2b", "#f2b233")
+    color_hex: tuple[str, str] = ("#f3e6cc", "#a64421")
 
     @model_validator(mode="before")
     @classmethod

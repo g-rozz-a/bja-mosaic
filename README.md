@@ -2,7 +2,7 @@
 
 Turns a photo (with optional lettering) or a hand-drawn chart into a row-by-row
 **overlay mosaic crochet** pattern (US terms), for standard and reversible overlay mosaic.
-It includes a small web app for use on your home network.
+It includes **Tidy Mosaics**, a small web app for use on your home network.
 
 ## Status
 
@@ -60,7 +60,7 @@ change, along with a contrast check. The editor also lets you change or swap the
 
 ```bash
 python -m pip install -e .
-python -m bja_mosaic.web          # only this computer: http://127.0.0.1:8000
+python -m bja_mosaic.web          # Tidy Mosaics on this computer: http://127.0.0.1:8000
 python -m bja_mosaic.web --lan    # also other devices on your home Wi-Fi
 ```
 

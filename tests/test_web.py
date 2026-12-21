@@ -41,7 +41,11 @@ def test_everything_needs_sign_in(client):
     assert client.get("/static/editor.js", follow_redirects=False).status_code == 303
     assert client.get("/api/projects").status_code == 401
     assert client.get("/login").status_code == 200
+    assert "Tidy Mosaics" in client.get("/login").text
     assert client.get("/static/style.css").status_code == 200
+    assert client.get("/static/logo.png").status_code == 200
+    assert client.get("/static/login.jpg").status_code == 200
+    assert client.get("/static/empty.jpg", follow_redirects=False).status_code == 303
 
 
 def test_api_docs_are_off(signed_in):

@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mosaic maker</title>
+<title>Tidy Mosaics</title>
+<link rel="icon" href="/static/logo.png">
 <link rel="stylesheet" href="/static/style.css">
 <script type="module" src="/static/index.js"></script>
 </head>
 <body>
 <header class="top">
-  <h1>Mosaic maker</h1>
+  <h1><img class="brand-mark" src="/static/logo.png" alt=""> Tidy Mosaics</h1>
   <nav><form method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form></nav>
 </header>
 <main>
   <p class="intro">Turn a photo into an overlay mosaic crochet pattern: a chart, row-by-row instructions, a tablet follow-along and a printable pattern.</p>
   <section class="card">
     <h2>Your patterns</h2>
-    <p id="empty" class="hint" hidden>No patterns yet. Make one from a photo below.</p>
+    <div id="empty" class="empty-state" hidden>
+      <img src="/static/empty.jpg" alt="">
+      <p class="hint">No patterns yet. Make one from a photo below.</p>
+    </div>
     <div id="projects" class="projects"></div>
   </section>
 
@@ -53,9 +57,9 @@
           <legend>Yarn colors <span class="hint" id="yarn-hint">Choose a photo and we'll pick its two main colors. Tap a color to change it.</span></legend>
           <div class="row">
             <div><label for="p-ca">Background (Color A)</label>
-              <input id="p-ca" name="color_a" type="color" value="#1f3a2b"></div>
+              <input id="p-ca" name="color_a" type="color" value="#f3e6cc"></div>
             <div><label for="p-cb">Design (Color B)</label>
-              <input id="p-cb" name="color_b" type="color" value="#f2b233"></div>
+              <input id="p-cb" name="color_b" type="color" value="#a64421"></div>
             <div><button type="button" class="secondary" id="p-swap">Swap</button></div>
           </div>
           <p id="contrast" class="hint"></p>
