@@ -199,9 +199,17 @@ def _ink(t: TextOverlay) -> np.ndarray:
     return np.array(font5x7.render(t.text, scale=scale, spacing=1, line_gap=2), dtype=bool)
 
 
+def _violations(block_top_first: np.ndarray, bottom_row: int) -> int:
+    """Count stacked covered squares in a block whose lowest row is ``bottom_row`` (0-based)."""
+    rows = block_top_first[::-1]
+    parity = (bottom_row + np.arange(rows.shape[0])) % 2
+    covered = rows != parity[:, None]
+    return int((covered[:-1] & covered[1:]).sum())
+
+
 def _add_text_band(
     colours: np.ndarray, weights: np.ndarray, t: TextOverlay
-) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int]]:
+) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int], int]:
     """Insert new rows holding only the text, in the background colour around it.
 
     The band has an even number of rows, so every picture row keeps its colour
@@ -238,8 +246,10 @@ def _add_text_band(
         raise ValueError("text colour must be 'A', 'B' or 'auto'")
     bg = 1 - ink_colour
 
-    band_h = th + 2 * pad
-    band_h += band_h % 2  # keep the rows above and below on the same colour parity
+    # One spare row lets the letters sit on either row colour. The band height stays
+    # even, so the picture rows above and below keep their colour parity.
+    band_h = th + 2 * pad + 1
+    band_h += band_h % 2
     if t.x is not None:
         x = max(0, min(grid_w - tw, t.x))
     elif "left" in t.position:
@@ -248,13 +258,22 @@ def _add_text_band(
         x = grid_w - tw - pad
     else:
         x = (grid_w - tw) // 2
-    band = np.full((band_h, grid_w), bg, dtype=colours.dtype)
-    band[pad:pad + th, x:x + tw][ink] = ink_colour
+    # Try the letters one row higher or lower and keep whichever needs fewer squares
+    # changed: strokes that start on the right row colour crochet exactly as drawn.
+    bottom_row = grid_h - at  # 0-based row number (from the bottom) of the band's lowest row
+    best = None
+    for top in (pad, pad + 1):
+        candidate = np.full((band_h, grid_w), bg, dtype=colours.dtype)
+        candidate[top:top + th, x:x + tw][ink] = ink_colour
+        score = _violations(candidate, bottom_row)
+        if best is None or score < best[0]:
+            best = (score, top, candidate)
+    _, top, band = best
     band_w = np.full((band_h, grid_w), TEXT_WEIGHT)
 
     colours = np.concatenate([colours[:at], band, colours[at:]])
     weights = np.concatenate([weights[:at], band_w, weights[at:]])
-    return colours, weights, (x, at + pad, tw, th)
+    return colours, weights, (x, at + top, tw, th), at
 
 
 def _stamp_text(colours: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tuple[int, int, int, int]:
@@ -373,8 +392,8 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
     for t in opts.texts:
         if t.placement == "band":
             old_h = colours.shape[0]
-            colours, weights, box = _add_text_band(colours, weights, t)
-            added, at = colours.shape[0] - old_h, box[1] - t.margin
+            colours, weights, box, at = _add_text_band(colours, weights, t)
+            added = colours.shape[0] - old_h
             band_at_top = band_at_top or at == 0
             # text placed earlier that sits below the new band moves down with it
             boxes = [(bx, by + added if by >= at else by, bw, bh) for bx, by, bw, bh in boxes]

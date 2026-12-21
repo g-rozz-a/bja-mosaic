@@ -195,3 +195,23 @@ def test_preview_size_and_marks():
     assert img.size == (60, 40)
     # the mark is drawn in the centre of row 2 (second from the bottom), column 3
     assert img.getpixel((25, 25)) == (0xE0, 0x21, 0x8A)
+
+
+def test_band_picks_the_letter_row_that_needs_fewer_fixes():
+    from bja_mosaic.photo import _add_text_band, _violations
+
+    base = np.zeros((10, 30), dtype=np.int8)
+    for r in range(10):  # a plain, valid background: each row its own colour, bottom row = A
+        base[9 - r] = r % 2
+    t = TextOverlay("HE", height_rows=7, position="bottom", margin=2, colour="B")
+    colours, _, (x, y, w, h), at = _add_text_band(base.copy(), np.ones(base.shape), t)
+    band = colours[at:]
+    chosen = _violations(band, 0)
+    # the same letters one row up or down
+    other_top = (y - at) + (1 if y - at == 2 else -1)
+    alt = np.full(band.shape, 0, dtype=np.int8)
+    from bja_mosaic import font5x7
+    ink = np.array(font5x7.render("HE"), dtype=bool)
+    alt[other_top:other_top + h, x:x + w][ink] = 1
+    assert chosen <= _violations(alt, 0)
+    assert band.shape[0] % 2 == 0
