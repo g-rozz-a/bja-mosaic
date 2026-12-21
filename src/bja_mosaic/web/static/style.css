@@ -324,3 +324,17 @@ table.rows tr.even td { background: #f6f6f4; }
 .photo-preview canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; image-rendering: pixelated; }
 .photo-preview .hint { margin: .5rem 0 0; text-align: center; }
 #photo-form input[type=range] { width: 100%; accent-color: var(--accent); }
+
+/* The sign-in photo, faded right back, behind every other page. Panels are very slightly
+   see-through so it shows faintly behind them too. Not printed. */
+body:not(.login)::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url("/static/login.jpg") 78% center / cover no-repeat;
+  opacity: .14; filter: saturate(.7);
+}
+body:not(.login) .card { background: rgba(255, 250, 244, .9); }
+body:not(.login) .follow-nav { background: rgba(246, 239, 228, .88); }
+@media print {
+  body:not(.login)::before { display: none; }
+  body:not(.login) .card { background: #fff; }
+}
