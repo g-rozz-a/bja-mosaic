@@ -1,0 +1,159 @@
+import io
+
+import numpy as np
+import pytest
+from PIL import Image, ImageDraw
+
+from bja_mosaic import Chart, PatternSettings, Technique, check
+from bja_mosaic import font5x7
+from bja_mosaic.photo import (
+    PhotoOptions, TextOverlay, make_crochetable, otsu_threshold, photo_to_chart,
+)
+from bja_mosaic.preview import render_chart
+
+
+def png(img: Image.Image) -> io.BytesIO:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def square_photo(size=(200, 100)) -> io.BytesIO:
+    """White picture with a black block in the middle."""
+    img = Image.new("L", size, 255)
+    w, h = size
+    ImageDraw.Draw(img).rectangle([w // 4, h // 4, 3 * w // 4, 3 * h // 4], fill=0)
+    return png(img)
+
+
+# ----- font ----------------------------------------------------------------------------
+
+
+def test_font_size_and_scale():
+    grid = font5x7.render("HI", scale=2)
+    assert len(grid) == 14
+    assert len(grid[0]) == (5 + 1 + 5) * 2
+    assert font5x7.render("hi") == font5x7.render("HI")
+
+
+def test_font_rejects_unknown_letters():
+    with pytest.raises(ValueError):
+        font5x7.render("€")
+
+
+# ----- threshold and the crochetable pass ---------------------------------------------
+
+
+def test_otsu_splits_two_groups():
+    values = np.array([20] * 50 + [230] * 50, dtype=np.uint8)
+    t = otsu_threshold(values)
+    assert 20 < t <= 230
+
+
+def test_valid_grid_is_left_alone():
+    chart = Chart.from_strings(["######", "......", "###.##", "..#...", "#.####", "......"])
+    cells = np.array(chart.cells)
+    assert (make_crochetable(cells) == cells).all()
+
+
+def test_single_violation_fixed_with_one_change():
+    # rows 2 and 3 both covered in column 3 (bottom-first)
+    bad = Chart.from_strings(["######", "..#...", "##.###", "......"])
+    fixed = make_crochetable(np.array(bad.cells))
+    assert int((fixed != np.array(bad.cells)).sum()) == 1
+    assert check(Chart.from_rows(fixed.tolist())) == []
+
+
+def test_weights_decide_which_square_changes():
+    bad = np.array(Chart.from_strings(["######", "..#...", "##.###", "......"]).cells)
+    weights = np.ones(bad.shape)
+    weights[1, 2] = 50  # row 2, column 3 is precious
+    fixed = make_crochetable(bad, weights)
+    assert fixed[1, 2] == bad[1, 2]
+    assert fixed[2, 2] != bad[2, 2]
+
+
+def test_random_grids_always_come_out_valid():
+    rng = np.random.default_rng(7)
+    for technique in Technique:
+        for _ in range(20):
+            grid = rng.integers(0, 2, size=(int(rng.integers(4, 30)), int(rng.integers(4, 30))))
+            fixed = make_crochetable(grid, technique=technique)
+            assert check(Chart.from_rows(fixed.tolist()), PatternSettings(technique=technique)) == []
+
+
+# ----- the whole photo pipeline ---------------------------------------------------------
+
+
+def test_photo_keeps_proportions_and_is_valid():
+    res = photo_to_chart(square_photo((200, 100)), PhotoOptions(width=40))
+    assert res.chart.width == 40
+    assert res.chart.height in (20, 21)  # may add one row so the top row matches the background
+    assert check(res.chart) == []
+
+
+def test_background_becomes_colour_a_and_top_row_matches():
+    res = photo_to_chart(square_photo(), PhotoOptions(width=40))
+    assert set(res.chart.cells[0]) == {0}
+    assert set(res.chart.cells[-1]) == {0}
+    assert res.chart.height % 2 == 1  # top row is an A row
+
+
+def test_light_colour_can_be_forced():
+    res = photo_to_chart(square_photo(), PhotoOptions(width=40, light_colour="B"))
+    # the black block becomes Colour A, the white background Colour B
+    middle = res.target.cells[res.target.height // 2]
+    assert middle[20] == 0 and middle[1] == 1
+
+
+def test_gauge_changes_row_count():
+    square = photo_to_chart(square_photo((100, 100)), PhotoOptions(width=40))
+    short_rows = photo_to_chart(square_photo((100, 100)), PhotoOptions(width=40, gauge=(16, 20)))
+    assert short_rows.chart.height > square.chart.height
+
+
+def test_explicit_rows_crop_to_fit():
+    res = photo_to_chart(square_photo((200, 100)), PhotoOptions(width=30, rows=30))
+    assert (res.chart.width, res.chart.height) == (30, 30)
+
+
+def test_text_is_stamped_where_asked():
+    blank = png(Image.new("L", (100, 100), 255))
+    t = TextOverlay("HI", height_rows=7, x=5, y=5, colour="B")
+    res = photo_to_chart(blank, PhotoOptions(width=40, rows=40, texts=(t,)))
+    top_first = res.target.to_strings()
+    assert top_first[5][5:16] == "#...#..###."  # top line of H, 1-stitch gap, top line of I
+    assert res.text_boxes == ((5, 5, 11, 7),)
+    assert check(res.chart) == []
+
+
+def test_text_that_does_not_fit_is_refused():
+    blank = png(Image.new("L", (100, 100), 255))
+    with pytest.raises(ValueError, match="doesn't fit"):
+        photo_to_chart(blank, PhotoOptions(width=20, texts=(TextOverlay("BOBBIE JO"),)))
+
+
+def test_reversible_rules_hold():
+    res = photo_to_chart(square_photo(), PhotoOptions(width=40, technique=Technique.REVERSIBLE))
+    assert check(res.chart, PatternSettings(technique=Technique.REVERSIBLE)) == []
+
+
+def test_not_an_image_is_refused():
+    with pytest.raises(OSError):
+        photo_to_chart(io.BytesIO(b"definitely not a picture"), PhotoOptions(width=20))
+
+
+def test_size_limits():
+    with pytest.raises(ValueError):
+        PhotoOptions(width=1000)
+    with pytest.raises(ValueError):
+        PhotoOptions(width=40, rows=2)
+
+
+def test_preview_size_and_marks():
+    chart = Chart.from_strings(["######", "......", "###.##", "......"])
+    img = render_chart(chart, cell=10, marks=((2, 3),))
+    assert img.size == (60, 40)
+    # the mark is drawn in the centre of row 2 (second from the bottom), column 3
+    assert img.getpixel((25, 25)) == (0xE0, 0x21, 0x8A)
