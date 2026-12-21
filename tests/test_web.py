@@ -241,3 +241,21 @@ def test_patterns_saved_with_british_spelling_still_load(tmp_path):
     p = Project.model_validate_json(json.dumps(old))
     assert p.settings.color_hex == ("#111111", "#eeeeee")
     assert p.settings.color_names == ("Color A", "Navy")
+
+
+def test_photo_preview_converts_without_saving(signed_in):
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
+    r = signed_in.post("/api/photo/preview", files=files, headers=H,
+                       data={"width": "40", "style": "detailed", "detail": "2", "plain_background": "true"})
+    assert r.status_code == 200
+    body = r.json()
+    assert len(body["chart"][0]) == 40 and set("".join(body["chart"])) <= {".", "#"}
+    assert body["contrast"] >= 3.5
+    assert signed_in.get("/api/projects").json() == []  # nothing stored
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
+    bad = signed_in.post("/api/photo/preview", files=files, headers=H, data={"width": "40", "style": "cartoon"})
+    assert bad.status_code == 422
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
+    old = signed_in.post("/api/projects/from-photo", files=files, headers=H,
+                         data={"name": "Old way", "width": "40", "style": "silhouette"})
+    assert old.status_code == 200

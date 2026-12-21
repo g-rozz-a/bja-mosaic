@@ -49,44 +49,94 @@ function showContrast() {
   contrastEl.textContent = contrastMessage(contrastRatio(pickA.value, pickB.value));
 }
 
-async function suggestColors() {
+// ----- live preview of the chart while choosing options ----------------------------------
+const form = document.getElementById("photo-form");
+const styleSel = document.getElementById("p-style");
+const detailIn = document.getElementById("p-detail");
+const DETAIL_NAMES = ["Bold shapes", "Fewer lines", "Balanced", "More lines", "Finest detail"];
+let userPicked = false;     // once the user picks a yarn color, previews stop changing it
+let previewSeq = 0;
+let previewTimer = null;
+let lastPreview = null;
+
+function showStyleOptions() {
+  const detailed = styleSel.value === "detailed";
+  document.getElementById("detail-wrap").hidden = !detailed;
+  document.getElementById("plain-wrap").hidden = !detailed;
+  document.getElementById("detail-name").textContent = DETAIL_NAMES[Number(detailIn.value) - 1];
+}
+
+function drawPreview() {
+  if (!lastPreview) return;
+  const canvas = document.getElementById("preview");
+  const W = lastPreview.chart[0].length;
+  const room = document.getElementById("preview-wrap").clientWidth || 360;
+  drawChart(canvas, lastPreview.chart, [pickA.value, pickB.value], { cell: Math.max(1, Math.min(4, Math.floor(room / W))) });
+}
+
+async function preview() {
   const file = document.getElementById("photo").files[0];
-  if (!file) return;
+  const width = document.getElementById("p-width").value.trim();
+  if (!file || !width) return;
   const data = new FormData();
-  data.append("photo", file);
-  data.append("light", document.getElementById("p-light").value);
-  const thr = document.getElementById("p-thr").value.trim();
-  if (thr) data.append("threshold", thr);
-  document.getElementById("yarn-hint").textContent = "Finding the main colors in your photo…";
+  for (const [k, v] of new FormData(form).entries()) {
+    if (k === "name" || k === "color_a" || k === "color_b") continue;
+    if (v instanceof File || String(v).trim() !== "") data.append(k, v);
+  }
+  const seq = ++previewSeq;
+  const hint = document.getElementById("preview-hint");
+  document.getElementById("preview-wrap").hidden = false;
+  hint.textContent = "Working out the chart…";
+  if (!userPicked) document.getElementById("yarn-hint").textContent = "Finding the main colors in your photo…";
   try {
-    const s = await api("/api/photo/colors", { method: "POST", body: data });
-    pickA.value = s.color_a;
-    pickB.value = s.color_b;
-    colorsChosen = true;
-    document.getElementById("yarn-hint").textContent =
-      "Picked from your photo. Tap a color to choose any other shade.";
+    const res = await api("/api/photo/preview", { method: "POST", body: data });
+    if (seq !== previewSeq) return;  // a newer preview is on its way
+    lastPreview = res;
+    if (!userPicked) {
+      pickA.value = res.color_a;
+      pickB.value = res.color_b;
+      colorsChosen = true;
+      document.getElementById("yarn-hint").textContent =
+        "Picked from your photo. Tap a color to choose any other shade.";
+    }
     showContrast();
+    drawPreview();
+    hint.textContent = `Preview: ${res.chart[0].length} stitches × ${res.chart.length} rows, ready to crochet. ` +
+      "Change the options above and it updates.";
   } catch (e) {
-    document.getElementById("yarn-hint").textContent = "Couldn't read colors from that photo.";
+    if (seq !== previewSeq) return;
+    hint.textContent = `Couldn't make a preview: ${e.message || e}`;
   }
 }
 
-document.getElementById("photo").addEventListener("change", suggestColors);
-document.getElementById("p-light").addEventListener("change", suggestColors);
-document.getElementById("p-thr").addEventListener("change", suggestColors);
+function previewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(preview, 350);
+}
+
+for (const id of ["photo", "p-style", "p-detail", "p-plain", "p-width", "p-rows", "p-light", "p-thr",
+  "p-technique", "p-gs", "p-gr", "p-text", "p-tpl", "p-th", "p-tp", "p-tc", "p-tb"]) {
+  const node = document.getElementById(id);
+  node.addEventListener("change", previewSoon);
+}
+detailIn.addEventListener("input", showStyleOptions);
+styleSel.addEventListener("change", showStyleOptions);
+showStyleOptions();
+
 for (const p of [pickA, pickB]) {
-  p.addEventListener("input", () => { colorsChosen = true; showContrast(); });
+  p.addEventListener("input", () => { colorsChosen = true; userPicked = true; showContrast(); drawPreview(); });
 }
 document.getElementById("p-swap").addEventListener("click", () => {
   [pickA.value, pickB.value] = [pickB.value, pickA.value];
   colorsChosen = true;
+  userPicked = true;
   showContrast();
+  drawPreview();
 });
 showContrast();
 
 document.getElementById("photo-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
-  const form = ev.target;
   const err = document.getElementById("photo-error");
   const go = document.getElementById("photo-go");
   showError(err, null);

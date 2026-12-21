@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from bja_mosaic import Chart, PatternSettings, Technique, check
 from bja_mosaic import font5x7
 from bja_mosaic.photo import (
-    PhotoOptions, TextOverlay, make_crochetable, otsu_threshold, photo_to_chart,
+    PhotoOptions, TextOverlay, contrast_ratio, make_crochetable, otsu_threshold, photo_to_chart,
 )
 from bja_mosaic.preview import render_chart
 
@@ -251,3 +251,59 @@ def test_contrast_ratio():
 
     assert contrast_ratio("#000000", "#ffffff") == 21.0
     assert contrast_ratio("#777777", "#777777") == 1.0
+
+
+# ----- detailed (photo) style ----------------------------------------------------------
+
+
+def same_brightness_photo() -> io.BytesIO:
+    """A red disc on a green background of about the same brightness, plus a dark bar.
+
+    A single brightness cut-off can't see the disc; the detailed style should outline it.
+    """
+    img = Image.new("RGB", (240, 240), (90, 150, 90))
+    d = ImageDraw.Draw(img)
+    d.ellipse([60, 60, 180, 180], fill=(200, 110, 100))
+    d.rectangle([20, 200, 220, 220], fill=(20, 20, 20))
+    return png(img)
+
+
+def test_detailed_style_outlines_shapes_a_brightness_split_misses():
+    from bja_mosaic.twotone import two_tone
+
+    rgb = Image.open(same_brightness_photo()).convert("RGB")
+    res = two_tone(rgb, 48, 48, detail=4)
+    # Along the middle row, the disc's left and right edges (stitches ~12 and ~36) are marked.
+    mid = res.light[24]
+    background = bool(np.round(res.light[2:8, 2:8].mean()))
+    marks = [c for c in range(48) if mid[c] != background]
+    assert any(9 <= c <= 15 for c in marks) and any(33 <= c <= 39 for c in marks)
+
+
+def test_detailed_style_keeps_flat_photos_flat():
+    from bja_mosaic.twotone import two_tone
+
+    res = two_tone(Image.new("RGB", (100, 80), (200, 180, 150)), 40, 32)
+    assert res.light.all() or not res.light.any()
+
+
+def test_detailed_chart_follows_the_rules_and_picks_readable_yarns():
+    for technique in (Technique.STANDARD, Technique.REVERSIBLE):
+        res = photo_to_chart(same_brightness_photo(), PhotoOptions(width=40, technique=technique))
+        assert check(res.chart, PatternSettings(technique=technique)) == []
+    assert contrast_ratio(*res.colors) >= 3.5
+
+
+def test_plain_background_is_one_color():
+    res = photo_to_chart(same_brightness_photo(), PhotoOptions(width=48, plain_background=True))
+    top_first = res.target.to_strings()
+    # the corners are background, and all the same color
+    corners = {top_first[r][c] for r in (1, 2, -3, -2) for c in (1, 2, -3, -2)}
+    assert len(corners) == 1
+
+
+def test_style_and_detail_are_checked():
+    with pytest.raises(ValueError, match="style"):
+        PhotoOptions(width=40, style="cartoon")
+    with pytest.raises(ValueError, match="detail"):
+        PhotoOptions(width=40, detail=9)

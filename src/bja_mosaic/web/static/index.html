@@ -26,6 +26,21 @@
       <form id="photo-form">
         <label for="photo">Photo <span class="hint">Bold, high-contrast pictures work best.</span></label>
         <input id="photo" name="photo" type="file" accept="image/*" required>
+        <div class="row">
+          <div><label for="p-style">Picture style</label>
+            <select id="p-style" name="style">
+              <option value="detailed" selected>Photo: shapes and outlines (recommended)</option>
+              <option value="silhouette">Drawing or logo: simple light/dark split</option>
+            </select></div>
+          <div id="detail-wrap"><label for="p-detail">Detail <span class="hint" id="detail-name">More lines</span></label>
+            <input id="p-detail" name="detail" type="range" min="1" max="5" value="4"></div>
+        </div>
+        <label id="plain-wrap"><input type="checkbox" id="p-plain" name="plain_background" value="true">
+          Make the background plain and outline the subject <span class="hint">(works best when the subject stands out from a simple background)</span></label>
+        <div class="photo-preview" id="preview-wrap" hidden>
+          <canvas id="preview" aria-label="Preview of the chart"></canvas>
+          <p class="hint" id="preview-hint"></p>
+        </div>
         <label for="p-name">Pattern name</label>
         <input id="p-name" name="name" maxlength="80" required>
         <div class="row">
@@ -65,7 +80,7 @@
               <input id="p-gs" name="gauge_stitches" type="number" step="0.5" min="1" max="100"></div>
             <div><label for="p-gr">Gauge: rows <span class="hint">same size square</span></label>
               <input id="p-gr" name="gauge_rows" type="number" step="0.5" min="1" max="100"></div>
-            <div><label for="p-thr">Light/dark split <span class="hint">0-255, blank = auto</span></label>
+            <div><label for="p-thr">Light/dark split <span class="hint">drawing style only; 0-255, blank = auto</span></label>
               <input id="p-thr" name="threshold" type="number" min="0" max="255"></div>
           </div>
         </details>

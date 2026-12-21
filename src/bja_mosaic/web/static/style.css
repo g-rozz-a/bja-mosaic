@@ -300,3 +300,7 @@ table.rows tr.even td { background: #f6f6f4; }
 }
 .next-step { background: #fff8e6; border: 1px solid #ecd9a8; border-left: 6px solid var(--gold); border-radius: 8px;
   padding: .8rem 1rem; font-size: 1.15rem; line-height: 1.55; margin-bottom: .6rem; }
+.photo-preview { margin: .8rem 0; padding: .6rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.photo-preview canvas { display: block; max-width: 100%; height: auto; margin: 0 auto; image-rendering: pixelated; }
+.photo-preview .hint { margin: .5rem 0 0; text-align: center; }
+#photo-form input[type=range] { width: 100%; accent-color: var(--accent); }

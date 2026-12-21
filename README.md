@@ -18,8 +18,17 @@ Step 1, the pattern engine:
 Step 2, photo and text to chart:
 
 - The image is shrunk to your stitch and row count, and an optional gauge keeps the
-  proportions true. It is then split into two colors at an automatic or chosen brightness
-  threshold.
+  proportions true. It is then turned into two colors in one of two styles:
+  - **Photo** (default, `twotone.py`): smooths away texture, splits light from dark using
+    brightness relative to the surrounding area as well as overall brightness, draws one-stitch
+    outlines along strong color edges (including colors of similar brightness), and removes
+    specks. A detail level from 1 (bold) to 5 (fine) controls how many lines and small shapes
+    are kept. An optional "plain background" setting finds the background from the colors along
+    the top and sides, makes it one solid color and outlines the subject.
+  - **Drawing or logo**: one automatic or chosen brightness threshold, best for pictures that
+    already have two clear colors.
+- Yarn colors are the typical photo colors of each side, nudged apart if needed so the two
+  contrast clearly.
 - The background (whatever fills most of the picture's edge) becomes Color A, since row 1
   is always Color A. One row is added if needed so the top row matches the background.
 - Lettering uses a built-in 5x7 block font at any whole-number scale. By default it goes in
@@ -72,6 +81,7 @@ python -m pytest
 
 # From a photo: writes chart.txt, pattern.txt, preview.png (and back.png for reversible)
 python -m bja_mosaic.photo_cli my-photo.jpg --width 120 --text "Bobbie Jo" --text-box 2 --out out/
+# Options: --style detailed|silhouette, --detail 1-5, --plain-background
 ```
 
 Bold, high-contrast pictures work best, such as silhouettes, line art and logos. Two

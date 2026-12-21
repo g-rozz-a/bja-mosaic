@@ -6,7 +6,7 @@ import io
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -42,6 +42,48 @@ LOGIN_PAGE = """<!DOCTYPE html>
 <input id="code" name="code" autocomplete="current-password" autocapitalize="none" spellcheck="false" required autofocus>
 <button type="submit">Sign in</button>
 </form></main></body></html>"""
+
+
+def photo_options(
+    width: Annotated[int, Form(ge=4, le=400)],
+    rows: Annotated[int | None, Form(ge=4, le=600)] = None,
+    gauge_stitches: Annotated[float | None, Form(gt=0, le=100)] = None,
+    gauge_rows: Annotated[float | None, Form(gt=0, le=100)] = None,
+    threshold: Annotated[int | None, Form(ge=0, le=255)] = None,
+    light: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+    technique: Annotated[Technique, Form()] = Technique.STANDARD,
+    style: Annotated[str, Form(pattern="^(detailed|silhouette)$")] = "detailed",
+    detail: Annotated[int, Form(ge=1, le=5)] = 4,
+    plain_background: Annotated[bool, Form()] = False,
+    text: Annotated[str | None, Form(max_length=200)] = None,
+    text_height: Annotated[int, Form(ge=7, le=140)] = 14,
+    text_position: Annotated[str, Form()] = "bottom",
+    text_color: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+    text_box: Annotated[int, Form(ge=0, le=10)] = 0,
+    text_placement: Annotated[str, Form(pattern="^(band|overlay)$")] = "band",
+) -> PhotoOptions:
+    if text_position not in ANCHORS:
+        raise HTTPException(422, "Unknown text position.")
+    gauge = (gauge_stitches, gauge_rows) if gauge_stitches and gauge_rows else None
+    texts = ()
+    if text and text.strip():
+        texts = (TextOverlay(text.strip().replace("\\n", "\n"), height_rows=text_height,
+                             position=text_position, color=text_color, box=text_box,
+                             placement=text_placement),)
+    try:
+        return PhotoOptions(width=width, rows=rows, gauge=gauge, threshold=threshold,
+                            light_color=light, technique=technique, texts=texts,
+                            style=style, detail=detail, plain_background=plain_background)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+def convert(data: bytes, opts: PhotoOptions):
+    try:
+        return photo_to_chart(io.BytesIO(data), opts)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except OSError:
+        raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
 
 
 def pattern_settings(s: ProjectSettings) -> PatternSettings:
@@ -189,43 +231,27 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
             a_hex, b_hex = s.background, s.design
         return {"color_a": a_hex, "color_b": b_hex, "contrast": contrast_ratio(a_hex, b_hex)}
 
+    @app.post("/api/photo/preview")
+    def photo_preview(
+        photo: Annotated[UploadFile, File()],
+        opts: Annotated[PhotoOptions, Depends(photo_options)],
+    ):
+        """Convert a photo to a chart without saving anything, so the options can be tried out."""
+        result = convert(_read_upload(photo), opts)
+        a_hex, b_hex = result.colors
+        return {"chart": result.chart.to_strings(), "color_a": a_hex, "color_b": b_hex,
+                "contrast": contrast_ratio(a_hex, b_hex)}
+
     @app.post("/api/projects/from-photo")
     def new_from_photo(
         photo: Annotated[UploadFile, File()],
         name: Annotated[str, Form(min_length=1, max_length=80)],
-        width: Annotated[int, Form(ge=4, le=400)],
-        rows: Annotated[int | None, Form(ge=4, le=600)] = None,
-        gauge_stitches: Annotated[float | None, Form(gt=0, le=100)] = None,
-        gauge_rows: Annotated[float | None, Form(gt=0, le=100)] = None,
-        threshold: Annotated[int | None, Form(ge=0, le=255)] = None,
-        light: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
-        technique: Annotated[Technique, Form()] = Technique.STANDARD,
-        text: Annotated[str | None, Form(max_length=200)] = None,
-        text_height: Annotated[int, Form(ge=7, le=140)] = 14,
-        text_position: Annotated[str, Form()] = "bottom",
-        text_color: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
-        text_box: Annotated[int, Form(ge=0, le=10)] = 0,
-        text_placement: Annotated[str, Form(pattern="^(band|overlay)$")] = "band",
+        opts: Annotated[PhotoOptions, Depends(photo_options)],
         color_a: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
         color_b: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
     ):
-        data = _read_upload(photo)
-        if text_position not in ANCHORS:
-            raise HTTPException(422, "Unknown text position.")
-        gauge = (gauge_stitches, gauge_rows) if gauge_stitches and gauge_rows else None
-        texts = ()
-        if text and text.strip():
-            texts = (TextOverlay(text.strip().replace("\\n", "\n"), height_rows=text_height,
-                                 position=text_position, color=text_color, box=text_box,
-                                 placement=text_placement),)
-        try:
-            opts = PhotoOptions(width=width, rows=rows, gauge=gauge, threshold=threshold,
-                                light_color=light, technique=technique, texts=texts)
-            result = photo_to_chart(io.BytesIO(data), opts)
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        except OSError:
-            raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
+        result = convert(_read_upload(photo), opts)
+        technique = opts.technique
         now = store.now()
         yarns = (color_a, color_b) if color_a and color_b else result.colors
         p = Project(id=store.new_id(), name=name, chart=result.chart.to_strings(),
