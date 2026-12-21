@@ -1,4 +1,4 @@
-import { api, drawChart, el, param, runs, showError } from "/static/common.js";
+import { api, drawChart, el, param, showError } from "/static/common.js";
 
 const id = param("id");
 const errBox = document.getElementById("error");
@@ -15,34 +15,39 @@ function show() {
   const total = pattern.rows.length;
   row = Math.min(Math.max(1, row), total);
   const r = pattern.rows[row - 1];
-  const colourIndex = (row - 1) % 2;
+  const colorIndex = (row - 1) % 2;
   const sw = el("span", { class: "swatch" });
-  sw.style.background = project.settings.colour_hex[colourIndex];
-  document.getElementById("row-title").replaceChildren(sw, ` Row ${row} of ${total} · ${r.colour}`);
+  sw.style.background = project.settings.color_hex[colorIndex];
+  document.getElementById("row-title").replaceChildren(sw, ` Row ${row} of ${total} · ${r.color}`);
   const leftHanded = project.settings.left_handed;
   document.getElementById("row-dir").textContent =
     row === 1 ? "Foundation row" : `Right side facing · work ${leftHanded ? "left to right →" : "← right to left"}`;
   document.getElementById("row-text").textContent = r.text;
   document.getElementById("jump").value = String(row);
 
-  const edges = project.settings.edge_stitches;
-  const groups = row === 1
-    ? [[project.settings.foundation === "fsc" ? `${r.stitch_count} fsc` : `ch ${r.stitch_count + 1}, then sc across`, 1]]
-    : [["border sc", edges], ...runs(r.stitches), ["border sc", edges]];
+  document.getElementById("row-plain").textContent = r.plain;
   const chips = document.getElementById("chips");
-  chips.replaceChildren(...groups.map(([name, n], i) => {
-    const cls = ["chip", name === "mdc" ? "mdc" : "", name === "anch-dc" ? "anch" : "", done.has(i) ? "done" : ""].join(" ");
-    const b = el("button", { type: "button", class: cls, text: n > 1 && row !== 1 ? `${name} × ${n}` : name });
+  chips.replaceChildren(...r.steps.map((st, i) => {
+    const cls = ["chip", st.kind === "mdc" ? "mdc" : "", st.kind === "anch-dc" ? "anch" : "",
+      st.kind === "end" ? "end" : "", done.has(i) ? "done" : ""].join(" ");
+    const b = el("button", { type: "button", class: cls, text: st.label, "data-tip": st.plain, "aria-label": st.plain });
     b.addEventListener("click", () => {
       if (done.has(i)) done.delete(i); else done.add(i);
       show();
     });
     return b;
   }));
+  const nextIndex = r.steps.findIndex((_, i) => !done.has(i));
+  const next = document.getElementById("next-step");
+  if (nextIndex === -1) {
+    next.replaceChildren(el("strong", { text: "Row done! " }), row < total ? "Tap Next row when you're ready." : "That was the last row.");
+  } else {
+    next.replaceChildren(el("strong", { text: `Step ${nextIndex + 1} of ${r.steps.length}: ` }), r.steps[nextIndex].plain);
+  }
 
   const box = document.querySelector(".follow-chart");
   const cell = Math.max(3, Math.min(14, Math.floor((box.clientWidth - 40) / pattern.front[0].length)));
-  const g = drawChart(document.getElementById("chart"), pattern.front, project.settings.colour_hex,
+  const g = drawChart(document.getElementById("chart"), pattern.front, project.settings.color_hex,
     { cell, highlightRow: row, dimAbove: true, numbers: true });
   box.scrollTop = Math.max(0, (g.H - row) * g.ch - box.clientHeight / 2);
 

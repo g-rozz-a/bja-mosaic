@@ -29,10 +29,13 @@
         <input id="jump" type="number" min="1">
       </div>
     </div>
-    <div id="chips" class="chips" aria-label="Stitches in this row; tap each group as you finish it"></div>
-    <p class="hint">Tap each group of stitches as you finish it. Pink = mosaic double crochet; dashed = anchored double crochet.</p>
+    <div id="chips" class="chips" aria-label="Steps in this row; tap each one as you finish it"></div>
+    <div class="next-step" id="next-step" aria-live="polite"></div>
+    <p class="hint">Tap each step as you finish it. Hover over a step (or tap it) to see how to do it. Pink = mosaic double crochet; dashed = anchored double crochet.</p>
+    <h3>This row in plain English</h3>
+    <p class="follow-text" id="row-plain"></p>
     <details>
-      <summary>Full written row</summary>
+      <summary>Pattern shorthand</summary>
       <p class="follow-text" id="row-text"></p>
     </details>
   </section>

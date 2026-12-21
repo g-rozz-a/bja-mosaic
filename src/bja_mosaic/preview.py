@@ -6,20 +6,20 @@ from PIL import Image, ImageDraw
 
 from .chart import Chart
 
-DEFAULT_COLOURS = ("#1f3a2b", "#f2b233")  # dark green and gold
+DEFAULT_COLORS = ("#1f3a2b", "#f2b233")  # dark green and gold
 MARK = "#e0218a"
 
 
-def _rgb(hex_colour: str) -> tuple[int, int, int]:
-    h = hex_colour.lstrip("#")
+def _rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")
     if len(h) != 6:
-        raise ValueError(f"colour {hex_colour!r} should look like #rrggbb")
+        raise ValueError(f"color {hex_color!r} should look like #rrggbb")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))  # type: ignore[return-value]
 
 
 def render_chart(
     chart: Chart,
-    colours: tuple[str, str] = DEFAULT_COLOURS,
+    colors: tuple[str, str] = DEFAULT_COLORS,
     cell: int = 8,
     row_height: float = 1.0,
     marks: tuple[tuple[int, int], ...] = (),
@@ -30,7 +30,7 @@ def render_chart(
     w, h = chart.width * cell, chart.height * ch
     img = Image.new("RGB", (w, h))
     draw = ImageDraw.Draw(img)
-    fill = [_rgb(colours[0]), _rgb(colours[1])]
+    fill = [_rgb(colors[0]), _rgb(colors[1])]
     line = (128, 128, 128)
     for r in range(chart.height):
         y = (chart.height - 1 - r) * ch

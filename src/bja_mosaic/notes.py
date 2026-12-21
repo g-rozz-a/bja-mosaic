@@ -37,13 +37,13 @@ STITCHES: dict[str, str] = {
     ),
     "mdc": (
         "Mosaic double crochet: a dc worked in the free front loop of the stitch two rows below "
-        "(the last row in the same colour), in front of the work. It hides the stitch of the "
+        "(the last row in the same color), in front of the work. It hides the stitch of the "
         "row below. The stitch behind it in the row below is skipped."
     ),
     "anch-dc": (
         "Anchored double crochet (reversible only): worked above an mdc. Yo, insert the hook in "
         "the back loop of the next stitch, then tilt the work and also through the back loop of "
-        "the same-colour stitch two rows below, behind the mdc. Yo, pull up a loop, then (yo, "
+        "the same-color stitch two rows below, behind the mdc. Yo, pull up a loop, then (yo, "
         "pull through 2) twice. It looks like a single crochet from the front and makes a double "
         "crochet on the back, which draws the design on the back."
     ),
@@ -89,7 +89,7 @@ ROW_START_NOTES: dict[RowStart, str] = {
 FINISHING_NOTES: dict[Finishing, str] = {
     Finishing.FRINGE: (
         "Leave the tails as fringe on both sides. Nothing else is needed, but you can trim them "
-        "evenly or knot neighbouring tails together. You can still choose a border or weave the "
+        "evenly or knot neighboring tails together. You can still choose a border or weave the "
         "ends in later."
     ),
     Finishing.BORDER: (
@@ -107,7 +107,7 @@ TECHNIQUE_NOTES: dict[Technique, str] = {
         "Standard overlay mosaic: the design shows on the front, and the back shows stripes."
     ),
     Technique.REVERSIBLE: (
-        "Reversible overlay mosaic: the design also shows on the back, in the opposite colour and "
+        "Reversible overlay mosaic: the design also shows on the back, in the opposite color and "
         "mirrored. Each single crochet that sits directly above a mosaic double crochet becomes an "
         "anchored double crochet. It uses a little more yarn than the standard method."
     ),
@@ -127,10 +127,10 @@ def edge_note(edge_stitches: int) -> str:
 def tail_length(settings: PatternSettings) -> str:
     """How long to leave tails, given the finishing plan."""
     if settings.row_method is RowMethod.CONTINUOUS:
-        return "about 6 in (15 cm)"
+        return "about 6 in."
     if settings.finishing is Finishing.FRINGE:
-        return "about 6 in (15 cm), for fringe"
-    return "about 4 in (10 cm)"
+        return "about 6 in. for fringe"
+    return "about 4 in."
 
 
 def setting_notes(settings: PatternSettings) -> list[str]:

@@ -43,10 +43,10 @@ export function showError(target, err) {
   target.hidden = !err;
 }
 
-// Draw a chart. rows: strings, top row first, "." = colour A, "#" = colour B.
+// Draw a chart. rows: strings, top row first, "." = color A, "#" = color B.
 // opts: cell, rowH (row height as a fraction of stitch width), highlightRow (1-based from bottom),
 // problems [{row, column}], marks [[row, col]], numbers (draw row/stitch numbers), dimAbove.
-export function drawChart(canvas, rows, colours, opts = {}) {
+export function drawChart(canvas, rows, colors, opts = {}) {
   const cell = opts.cell || 8;
   const ch = Math.max(1, Math.round(cell * (opts.rowH || 1)));
   const H = rows.length;
@@ -60,7 +60,7 @@ export function drawChart(canvas, rows, colours, opts = {}) {
   for (let i = 0; i < H; i++) {
     const line = rows[i];
     for (let c = 0; c < W; c++) {
-      g.fillStyle = line[c] === "#" ? colours[1] : colours[0];
+      g.fillStyle = line[c] === "#" ? colors[1] : colors[0];
       g.fillRect(c * cell, i * ch, cell, ch);
     }
   }
@@ -126,7 +126,7 @@ export function runs(stitches) {
   return out;
 }
 
-// WCAG contrast ratio between two #rrggbb colours: 1 (same) to 21 (black on white).
+// WCAG contrast ratio between two #rrggbb colors: 1 (same) to 21 (black on white).
 export function contrastRatio(a, b) {
   const lum = (hex) => {
     const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)

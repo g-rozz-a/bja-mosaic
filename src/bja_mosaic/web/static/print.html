@@ -19,17 +19,23 @@
   <p id="error" class="error" hidden></p>
   <section class="card no-print">
     <div class="print-controls">
-      <div><label for="o-size">Chart section size</label>
+      <div><label for="o-size">Chart square size</label>
         <select id="o-size">
-          <option value="large">Large squares (30 stitches × 40 rows per page)</option>
-          <option value="medium" selected>Medium squares (40 × 50 per page)</option>
-          <option value="small">Small squares (60 × 80 per page)</option>
+          <option value="large">Large</option>
+          <option value="medium">Medium</option>
+          <option value="small" selected>Compact (fewest pages)</option>
+        </select></div>
+      <div><label for="o-words">Row instructions</label>
+        <select id="o-words">
+          <option value="plain" selected>Plain English</option>
+          <option value="short">Pattern shorthand (fewer pages)</option>
         </select></div>
       <div><label><input type="checkbox" id="o-sections" checked> Chart sections</label></div>
       <div><label><input type="checkbox" id="o-rows" checked> Written rows</label></div>
       <div><label><input type="checkbox" id="o-guide" checked> Stitch guide</label></div>
     </div>
-    <p class="hint">In the print window, choose "Save as PDF" to keep a copy. Turn on "Background graphics" if the colours don't show.</p>
+    <p class="hint" id="page-estimate">Compact squares and pattern shorthand print the fewest pages. Your print preview shows the exact count. Turn off the stitch guide or the chart sections to save more.</p>
+    <p class="hint">In the print window, choose "Save as PDF" to keep a copy. Turn on "Background graphics" if the colors don't show.</p>
   </section>
   <div id="doc"></div>
 </main>
