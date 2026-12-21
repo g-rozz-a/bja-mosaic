@@ -127,12 +127,12 @@ def test_edit_check_and_fix(signed_in):
 def test_settings_current_row_and_validation(signed_in):
     p = signed_in.post("/api/projects/blank", json={"name": "S", "width": 6, "rows": 6}, headers=H).json()
     url = f"/api/projects/{p['id']}"
-    settings = {**p["settings"], "technique": "reversible", "colour_names": ["Cream", "Navy"]}
+    settings = {**p["settings"], "technique": "reversible", "color_names": ["Cream", "Navy"]}
     assert signed_in.put(url, json={"settings": settings, "current_row": 99}, headers=H).json()["current_row"] == 6
     pat = signed_in.get(url + "/pattern").json()
-    assert pat["back"] is not None and pat["rows"][1]["colour"] == "Navy"
+    assert pat["back"] is not None and pat["rows"][1]["color"] == "Navy"
     assert signed_in.put(url, json={"chart": ["..x..."] * 4}, headers=H).status_code == 422
-    bad_hex = {**settings, "colour_hex": ["red", "#000000"]}
+    bad_hex = {**settings, "color_hex": ["red", "#000000"]}
     assert signed_in.put(url, json={"settings": bad_hex}, headers=H).status_code == 422
 
 
@@ -191,7 +191,7 @@ def test_from_photo_text_band_adds_rows(signed_in):
     assert bad.status_code == 422
 
 
-def colour_photo_bytes() -> bytes:
+def color_photo_bytes() -> bytes:
     img = Image.new("RGB", (160, 120), (30, 60, 160))
     ImageDraw.Draw(img).ellipse([40, 20, 120, 100], fill=(250, 200, 40))
     buf = io.BytesIO()
@@ -199,31 +199,45 @@ def colour_photo_bytes() -> bytes:
     return buf.getvalue()
 
 
-def test_colour_suggestion_endpoint(signed_in):
-    r = signed_in.post("/api/photo/colours", files={"photo": ("p.png", colour_photo_bytes(), "image/png")},
+def test_color_suggestion_endpoint(signed_in):
+    r = signed_in.post("/api/photo/colors", files={"photo": ("p.png", color_photo_bytes(), "image/png")},
                        headers=H)
     assert r.status_code == 200
     body = r.json()
-    a = [int(body["colour_a"][i:i + 2], 16) for i in (1, 3, 5)]
+    a = [int(body["color_a"][i:i + 2], 16) for i in (1, 3, 5)]
     assert a[2] > a[0]  # blue background
     assert body["contrast"] > 2
-    swapped = signed_in.post("/api/photo/colours", data={"light": "A"}, headers=H,
-                             files={"photo": ("p.png", colour_photo_bytes(), "image/png")}).json()
-    assert swapped["colour_a"] == body["colour_b"]
-    assert signed_in.post("/api/photo/colours", headers=H,
+    swapped = signed_in.post("/api/photo/colors", data={"light": "A"}, headers=H,
+                             files={"photo": ("p.png", color_photo_bytes(), "image/png")}).json()
+    assert swapped["color_a"] == body["color_b"]
+    assert signed_in.post("/api/photo/colors", headers=H,
                           files={"photo": ("x.png", b"junk", "image/png")}).status_code == 400
 
 
-def test_new_project_uses_photo_colours_or_chosen_ones(signed_in):
-    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+def test_new_project_uses_photo_colors_or_chosen_ones(signed_in):
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
     auto = signed_in.post("/api/projects/from-photo", files=files, headers=H,
                           data={"name": "Blue", "width": "40"}).json()
-    assert auto["project"]["settings"]["colour_hex"] == list(auto["suggested_colours"])
-    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+    assert auto["project"]["settings"]["color_hex"] == list(auto["suggested_colors"])
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
     chosen = signed_in.post("/api/projects/from-photo", files=files, headers=H,
-                            data={"name": "Mine", "width": "40", "colour_a": "#112233", "colour_b": "#ffeedd"}).json()
-    assert chosen["project"]["settings"]["colour_hex"] == ["#112233", "#ffeedd"]
-    files = {"photo": ("p.png", colour_photo_bytes(), "image/png")}
+                            data={"name": "Mine", "width": "40", "color_a": "#112233", "color_b": "#ffeedd"}).json()
+    assert chosen["project"]["settings"]["color_hex"] == ["#112233", "#ffeedd"]
+    files = {"photo": ("p.png", color_photo_bytes(), "image/png")}
     bad = signed_in.post("/api/projects/from-photo", files=files, headers=H,
-                         data={"name": "Bad", "width": "40", "colour_a": "red", "colour_b": "#ffeedd"})
+                         data={"name": "Bad", "width": "40", "color_a": "red", "color_b": "#ffeedd"})
     assert bad.status_code == 422
+
+
+def test_patterns_saved_with_british_spelling_still_load(tmp_path):
+    import json
+    from bja_mosaic.web.models import Project
+
+    old = {
+        "id": "a" * 32, "name": "Old", "chart": ["....", "####", "...."[:4], "####"][::-1],
+        "settings": {"colour_hex": ["#111111", "#eeeeee"], "colour_names": ["Colour A", "Navy"]},
+        "current_row": 1, "created": "2026-12-21T00:00:00+00:00", "updated": "2026-12-21T00:00:00+00:00",
+    }
+    p = Project.model_validate_json(json.dumps(old))
+    assert p.settings.color_hex == ("#111111", "#eeeeee")
+    assert p.settings.color_names == ("Color A", "Navy")

@@ -23,11 +23,12 @@
       <div class="toolbar">
         <button class="tool secondary" id="tool-a" type="button" aria-pressed="true"><span class="swatch" id="sw-a"></span> Paint A</button>
         <button class="tool secondary" id="tool-b" type="button" aria-pressed="false"><span class="swatch" id="sw-b"></span> Paint B</button>
-        <button class="tool secondary" id="tool-t" type="button" aria-pressed="false">Swap colour</button>
+        <button class="tool secondary" id="tool-t" type="button" aria-pressed="false">Swap color</button>
         <label class="hint" for="zoom">Zoom</label>
         <input id="zoom" type="range" min="2" max="24" value="8">
         <button id="undo" class="secondary" type="button" disabled>Undo</button>
-        <button id="fix" type="button">Fix automatically</button>
+        <label class="switch"><input type="checkbox" id="auto-fix" checked> Fix squares automatically</label>
+        <button id="fix" type="button" hidden>Fix now</button>
       </div>
       <div id="before-bar" class="toolbar" hidden>
         <label class="hint"><input type="checkbox" id="show-before"> Show the photo before it was made crochetable</label>
@@ -35,6 +36,16 @@
       </div>
       <div class="canvas-wrap"><canvas id="chart"></canvas></div>
       <p id="status" class="status"></p>
+      <section class="card written">
+        <div class="written-head">
+          <h2>Written pattern</h2>
+          <div class="seg" role="group" aria-label="How to show the rows">
+            <button type="button" id="w-plain" aria-pressed="true">Plain English</button>
+            <button type="button" id="w-short" aria-pressed="false">Shorthand</button>
+          </div>
+        </div>
+        <div class="rows-scroll"><div id="rows" class="rows-list"></div></div>
+      </section>
     </section>
     <aside>
       <section class="card">
@@ -42,7 +53,7 @@
         <p id="ok" class="ok" hidden>Yes, every square follows the overlay mosaic rules.</p>
         <div id="bad" hidden>
           <p class="error" id="bad-count"></p>
-          <p class="hint">Problem squares are outlined in red. "Fix automatically" changes as few squares as possible.</p>
+          <p class="hint">Problem squares are outlined in red. "Fix now" changes as few squares as possible, leaving the ones you just drew alone.</p>
           <ul id="problems" class="problems"></ul>
         </div>
       </section>
@@ -81,13 +92,13 @@
           </div>
           <label><input type="checkbox" id="s-left" name="left_handed"> I crochet left-handed</label>
           <fieldset class="yarns">
-            <legend>Yarn colours <span class="hint">Tap a colour to pick any shade. Names appear in the written pattern.</span></legend>
+            <legend>Yarn colors <span class="hint">Tap a color to pick any shade. Names appear in the written pattern.</span></legend>
             <div class="row">
-              <div><label for="s-ha">Background (Colour A)</label><input id="s-ha" name="hex_a" type="color"></div>
+              <div><label for="s-ha">Background (Color A)</label><input id="s-ha" name="hex_a" type="color"></div>
               <div><label for="s-na">Name</label><input id="s-na" name="name_a" maxlength="30" placeholder="e.g. Forest green"></div>
             </div>
             <div class="row">
-              <div><label for="s-hb">Design (Colour B)</label><input id="s-hb" name="hex_b" type="color"></div>
+              <div><label for="s-hb">Design (Color B)</label><input id="s-hb" name="hex_b" type="color"></div>
               <div><label for="s-nb">Name</label><input id="s-nb" name="name_b" maxlength="30" placeholder="e.g. Marigold"></div>
             </div>
             <p><button type="button" class="secondary" id="s-swap">Swap the two yarns</button></p>
@@ -103,10 +114,6 @@
           <p class="hint">Back (as seen from behind)</p>
           <canvas id="back"></canvas>
         </div>
-      </section>
-      <section class="card">
-        <h2>Written pattern</h2>
-        <div id="rows" class="rows-list"></div>
       </section>
     </aside>
   </div>

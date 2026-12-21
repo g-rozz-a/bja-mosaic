@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import dataclass, field
 
-from . import notes
+from . import notes, plain
 from .chart import Chart
 from .rules import Problem, check
 from .settings import Foundation, PatternSettings, RowMethod, RowStart, Technique
@@ -18,7 +18,7 @@ ANCH_DC = "anch-dc"
 @dataclass(frozen=True)
 class RowInstruction:
     number: int
-    colour: str
+    color: str
     text: str
     stitches: tuple[str, ...]
     """Chart stitches in working order (edge stitches not included)."""
@@ -27,6 +27,11 @@ class RowInstruction:
     """All stitches in the row, edges included."""
 
     counts: dict[str, int] = field(default_factory=dict)
+    steps: tuple[plain.Step, ...] = ()
+    """The row as plain-English steps (labels for buttons, sentences for beginners)."""
+
+    plain: str = ""
+    """The whole row in plain English, no abbreviations."""
 
 
 @dataclass(frozen=True)
@@ -47,7 +52,7 @@ class Pattern:
     @property
     def tails(self) -> int:
         if self.settings.row_method is RowMethod.CONTINUOUS:
-            return 4  # a start and end tail for each colour
+            return 4  # a start and end tail for each color
         return 2 * len(self.rows)
 
 
@@ -126,20 +131,20 @@ def describe_stitches(stitches: tuple[str, ...]) -> str:
 # ----- row text -------------------------------------------------------------------
 
 
-def _start_phrase(settings: PatternSettings, colour: str, row_no: int) -> str:
+def _start_phrase(settings: PatternSettings, color: str, row_no: int) -> str:
     if settings.row_method is RowMethod.CONTINUOUS and row_no > 2:
         parts = [
-            f"Pick up {colour} where you left it at the starting edge (end of row {row_no - 2}), "
+            f"Pick up {color} where you left it at the starting edge (end of row {row_no - 2}), "
             "letting the carried strand lie flat behind the work",
             "sc in first st (border st, both loops)",
         ]
     elif settings.row_start is RowStart.SL_ST_CH1:
         parts = [
-            f"Join {colour} with a sl st in first st, ch 1 (does not count as a st)",
+            f"Join {color} with a sl st in first st, ch 1 (does not count as a st)",
             "sc in same st (border st, both loops)",
         ]
     else:
-        parts = [f"Join {colour} with a standing sc in first st (border st, both loops)"]
+        parts = [f"Join {color} with a standing sc in first st (border st, both loops)"]
     remaining = settings.edge_stitches - 1
     if remaining > 0:
         plural = "s" if remaining > 1 else ""
@@ -175,13 +180,13 @@ def build_pattern(chart: Chart, settings: PatternSettings | None = None) -> Patt
 
     for r in range(chart.height):
         row_no = r + 1
-        colour = settings.colour_names[chart.row_colour(r)]
+        color = settings.color_names[chart.row_color(r)]
         if r == 0:
             stitches = ("sc",) * chart.width
             start = (
-                f"With {colour}, work {total} fsc. "
+                f"With {color}, work {total} fsc. "
                 if settings.foundation is Foundation.FSC
-                else f"With {colour}, ch {total + 1}. Sc in 2nd ch from hook and in each ch across. "
+                else f"With {color}, ch {total + 1}. Sc in 2nd ch from hook and in each ch across. "
             )
             text = (
                 start
@@ -196,13 +201,15 @@ def build_pattern(chart: Chart, settings: PatternSettings | None = None) -> Patt
             counts = {"sc": total}
         else:
             stitches = row_stitches(chart, r, settings)
-            start = _start_phrase(settings, colour, row_no)
+            start = _start_phrase(settings, color, row_no)
             middle = describe_stitches(stitches)
             end, tail = _end_phrase(settings, row_no, chart.height)
             body = ", ".join(p for p in (start, middle, end) if p)
             text = f"{body}. {tail} ({total} sts)"
             counts = _counts(stitches, settings.edge_stitches)
-        rows.append(RowInstruction(row_no, colour, text, stitches, total, counts))
+        steps = plain.row_steps(row_no, color, stitches, total, settings, chart.height)
+        rows.append(RowInstruction(row_no, color, text, stitches, total, counts, tuple(steps),
+                                   plain.row_plain(row_no, color, steps, total, settings)))
 
     return Pattern(
         chart=chart,
@@ -228,7 +235,7 @@ def render_text(pattern: Pattern) -> str:
         "OVERLAY MOSAIC PATTERN",
         f"Size: {pattern.chart.width} chart stitches + {s.edge_stitches} border st(s) each side, "
         f"{pattern.chart.height} rows",
-        f"Colours: {s.colour_names[0]} (odd rows), {s.colour_names[1]} (even rows)",
+        f"Colors: {s.color_names[0]} (odd rows), {s.color_names[1]} (even rows)",
         "",
     ]
     if pattern.problems:
@@ -253,6 +260,9 @@ def render_text(pattern: Pattern) -> str:
             out.append(f"  {line}  {pattern.chart.height - i}")
     out += ["", "INSTRUCTIONS"]
     for row in pattern.rows:
-        out.append(f"Row {row.number} ({row.colour}): {row.text}")
+        out.append(f"Row {row.number} ({row.color}): {row.text}")
+    out += ["", "ROW BY ROW IN PLAIN ENGLISH"]
+    for row in pattern.rows:
+        out.append(f"Row {row.number}: {row.plain}")
     out += ["", "FINISHING", pattern.finishing]
     return "\n".join(out) + "\n"

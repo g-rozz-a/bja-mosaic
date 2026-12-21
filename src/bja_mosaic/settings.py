@@ -18,7 +18,7 @@ class Technique(str, Enum):
     """Classic overlay mosaic: the design shows on the front, stripes on the back."""
 
     REVERSIBLE = "reversible"
-    """Anchored-dc reversible overlay: the back shows the design in the opposite colour."""
+    """Anchored-dc reversible overlay: the back shows the design in the opposite color."""
 
 
 class RowMethod(str, Enum):
@@ -83,11 +83,11 @@ class PatternSettings:
     left_handed: bool = False
     """Left-handed crocheters work each row left to right instead of right to left."""
 
-    colour_names: tuple[str, str] = ("Colour A", "Colour B")
-    """Names for the two yarns. Row 1 uses the first colour, row 2 the second, and so on."""
+    color_names: tuple[str, str] = ("Color A", "Color B")
+    """Names for the two yarns. Row 1 uses the first color, row 2 the second, and so on."""
 
     def __post_init__(self) -> None:
         if not 1 <= self.edge_stitches <= 3:
             raise ValueError("edge_stitches must be between 1 and 3")
-        if len(self.colour_names) != 2 or not all(n.strip() for n in self.colour_names):
-            raise ValueError("colour_names must be two non-empty names")
+        if len(self.color_names) != 2 or not all(n.strip() for n in self.color_names):
+            raise ValueError("color_names must be two non-empty names")

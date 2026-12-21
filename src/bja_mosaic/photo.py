@@ -56,11 +56,11 @@ class TextOverlay:
     y: int | None = None
     """Top edge of the text, in rows from the top of the chart."""
 
-    colour: str = "auto"
+    color: str = "auto"
     """'A', 'B', or 'auto' (the opposite of whatever is mostly behind the text)."""
 
     box: int = 0
-    """Overlay only: a solid box of the other colour this many stitches around the text."""
+    """Overlay only: a solid box of the other color this many stitches around the text."""
 
     placement: str = "band"
     """'band' (recommended): add new rows of plain background for the text, so it never mixes
@@ -79,13 +79,13 @@ class PhotoOptions:
     """(stitches, rows) in the same measured square, e.g. (18, 20) per 4 in. None = square stitches."""
 
     threshold: int | None = None
-    """0-255 brightness split between the two colours. None = choose automatically."""
+    """0-255 brightness split between the two colors. None = choose automatically."""
 
-    light_colour: str = "auto"
+    light_color: str = "auto"
     """Which yarn the light parts of the photo become: 'A', 'B', or 'auto'.
 
-    'auto' makes Colour A the background (whichever shade fills most of the
-    picture's outer edge), since row 1 is always Colour A.
+    'auto' makes Color A the background (whichever shade fills most of the
+    picture's outer edge), since row 1 is always Color A.
     """
 
     technique: Technique = Technique.STANDARD
@@ -98,8 +98,8 @@ class PhotoOptions:
             raise ValueError(f"rows must be between 4 and {MAX_ROWS}")
         if self.threshold is not None and not 0 <= self.threshold <= 255:
             raise ValueError("threshold must be between 0 and 255")
-        if self.light_colour not in ("A", "B", "auto"):
-            raise ValueError("light_colour must be 'A', 'B' or 'auto'")
+        if self.light_color not in ("A", "B", "auto"):
+            raise ValueError("light_color must be 'A', 'B' or 'auto'")
         if self.gauge is not None and (self.gauge[0] <= 0 or self.gauge[1] <= 0):
             raise ValueError("gauge values must be positive")
 
@@ -117,8 +117,8 @@ class PhotoResult:
 
     threshold: int
     text_boxes: tuple[tuple[int, int, int, int], ...] = field(default=())
-    colours: tuple[str, str] = ("#1f3a2b", "#f2b233")
-    """Suggested yarn colours from the photo: (Colour A / background, Colour B / design)."""
+    colors: tuple[str, str] = ("#1f3a2b", "#f2b233")
+    """Suggested yarn colors from the photo: (Color A / background, Color B / design)."""
     """(left column, top row from top, width, height) of each text block, 0-based."""
 
 
@@ -138,20 +138,20 @@ def load_rgb(source: str | Path | BinaryIO) -> Image.Image:
         return img.convert("RGB")
 
 
-def load_greyscale(source: str | Path | BinaryIO) -> Image.Image:
-    """Open an image safely and return it upright, in greyscale, on a white background."""
+def load_grayscale(source: str | Path | BinaryIO) -> Image.Image:
+    """Open an image safely and return it upright, in grayscale, on a white background."""
     return load_rgb(source).convert("L")
 
 
-# ----- colours -----------------------------------------------------------------------
+# ----- colors -----------------------------------------------------------------------
 
 
 def _hex(rgb) -> str:
     return "#{:02x}{:02x}{:02x}".format(*(int(v) for v in rgb[:3]))
 
 
-def _relative_luminance(hex_colour: str) -> float:
-    h = hex_colour.lstrip("#")
+def _relative_luminance(hex_color: str) -> float:
+    h = hex_color.lstrip("#")
     out = []
     for i in (0, 2, 4):
         c = int(h[i:i + 2], 16) / 255
@@ -161,31 +161,31 @@ def _relative_luminance(hex_colour: str) -> float:
 
 
 def contrast_ratio(a: str, b: str) -> float:
-    """WCAG contrast ratio between two #rrggbb colours (1 = identical, 21 = black on white)."""
+    """WCAG contrast ratio between two #rrggbb colors (1 = identical, 21 = black on white)."""
     la, lb = sorted((_relative_luminance(a), _relative_luminance(b)), reverse=True)
     return round((la + 0.05) / (lb + 0.05), 2)
 
 
 @dataclass(frozen=True)
-class ColourSuggestion:
+class ColorSuggestion:
     background: str
-    """Colour A: the yarn for the background (whatever fills most of the picture's edge)."""
+    """Color A: the yarn for the background (whatever fills most of the picture's edge)."""
 
     design: str
-    """Colour B: the yarn for the design."""
+    """Color B: the yarn for the design."""
 
     contrast: float
     light_is_background: bool
     threshold: int
 
 
-def suggest_colours(rgb: Image.Image, threshold: int | None = None) -> ColourSuggestion:
-    """Pick the main colour of the light parts and of the dark parts of a picture.
+def suggest_colors(rgb: Image.Image, threshold: int | None = None) -> ColorSuggestion:
+    """Pick the main color of the light parts and of the dark parts of a picture.
 
     The picture is split into light and dark at the same threshold the chart
-    uses, reduced to a small palette, and the most common palette colour on
+    uses, reduced to a small palette, and the most common palette color on
     each side is chosen. The side that fills most of the picture's edge
-    becomes the background (Colour A).
+    becomes the background (Color A).
     """
     thumb = rgb.copy()
     thumb.thumbnail((256, 256), Image.Resampling.BOX)
@@ -196,18 +196,18 @@ def suggest_colours(rgb: Image.Image, threshold: int | None = None) -> ColourSug
     idx = np.asarray(quant)
     palette = np.array(quant.getpalette()[: 16 * 3]).reshape(-1, 3)
 
-    def main_colour(mask: np.ndarray, fallback: str) -> str:
+    def main_color(mask: np.ndarray, fallback: str) -> str:
         if not mask.any():
             return fallback
         counts = np.bincount(idx[mask].ravel(), minlength=len(palette))
         return _hex(palette[int(np.argmax(counts))])
 
-    light_colour = main_colour(light, "#f2b233")
-    dark_colour = main_colour(~light, "#1f3a2b")
+    light_color = main_color(light, "#f2b233")
+    dark_color = main_color(~light, "#1f3a2b")
     border = np.concatenate([light[0], light[-1], light[:, 0], light[:, -1]])
     light_bg = bool(border.mean() > 0.5)
-    bg, design = (light_colour, dark_colour) if light_bg else (dark_colour, light_colour)
-    return ColourSuggestion(bg, design, contrast_ratio(bg, design), light_bg, thr)
+    bg, design = (light_color, dark_color) if light_bg else (dark_color, light_color)
+    return ColorSuggestion(bg, design, contrast_ratio(bg, design), light_bg, thr)
 
 
 def _target_size(img: Image.Image, opts: PhotoOptions) -> tuple[Image.Image, int]:
@@ -282,18 +282,18 @@ def _violations(block_top_first: np.ndarray, bottom_row: int) -> int:
 
 
 def _add_text_band(
-    colours: np.ndarray, weights: np.ndarray, t: TextOverlay
+    colors: np.ndarray, weights: np.ndarray, t: TextOverlay
 ) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int], int]:
-    """Insert new rows holding only the text, in the background colour around it.
+    """Insert new rows holding only the text, in the background color around it.
 
-    The band has an even number of rows, so every picture row keeps its colour
+    The band has an even number of rows, so every picture row keeps its color
     parity and the picture is not disturbed.
     """
     if t.position not in ANCHORS:
         raise ValueError(f"position must be one of {', '.join(ANCHORS)}")
     ink = _ink(t)
     th, tw = ink.shape
-    grid_h, grid_w = colours.shape
+    grid_h, grid_w = colors.shape
     pad = t.margin
     if tw + 2 * pad > grid_w:
         raise ValueError(
@@ -310,18 +310,18 @@ def _add_text_band(
     else:
         at = grid_h // 2
 
-    # Background for the band: the colour that fills the picture rows next to it.
-    near = colours[max(0, at - 3):at + 3]
-    if t.colour in ("A", "B"):
-        ink_colour = 0 if t.colour == "A" else 1
-    elif t.colour == "auto":
-        ink_colour = 1 - int(round(near.mean()))
+    # Background for the band: the color that fills the picture rows next to it.
+    near = colors[max(0, at - 3):at + 3]
+    if t.color in ("A", "B"):
+        ink_color = 0 if t.color == "A" else 1
+    elif t.color == "auto":
+        ink_color = 1 - int(round(near.mean()))
     else:
-        raise ValueError("text colour must be 'A', 'B' or 'auto'")
-    bg = 1 - ink_colour
+        raise ValueError("text color must be 'A', 'B' or 'auto'")
+    bg = 1 - ink_color
 
-    # One spare row lets the letters sit on either row colour. The band height stays
-    # even, so the picture rows above and below keep their colour parity.
+    # One spare row lets the letters sit on either row color. The band height stays
+    # even, so the picture rows above and below keep their color parity.
     band_h = th + 2 * pad + 1
     band_h += band_h % 2
     if t.x is not None:
@@ -333,27 +333,27 @@ def _add_text_band(
     else:
         x = (grid_w - tw) // 2
     # Try the letters one row higher or lower and keep whichever needs fewer squares
-    # changed: strokes that start on the right row colour crochet exactly as drawn.
+    # changed: strokes that start on the right row color crochet exactly as drawn.
     bottom_row = grid_h - at  # 0-based row number (from the bottom) of the band's lowest row
     best = None
     for top in (pad, pad + 1):
-        candidate = np.full((band_h, grid_w), bg, dtype=colours.dtype)
-        candidate[top:top + th, x:x + tw][ink] = ink_colour
+        candidate = np.full((band_h, grid_w), bg, dtype=colors.dtype)
+        candidate[top:top + th, x:x + tw][ink] = ink_color
         score = _violations(candidate, bottom_row)
         if best is None or score < best[0]:
             best = (score, top, candidate)
     _, top, band = best
     band_w = np.full((band_h, grid_w), TEXT_WEIGHT)
 
-    colours = np.concatenate([colours[:at], band, colours[at:]])
+    colors = np.concatenate([colors[:at], band, colors[at:]])
     weights = np.concatenate([weights[:at], band_w, weights[at:]])
-    return colours, weights, (x, at + top, tw, th), at
+    return colors, weights, (x, at + top, tw, th), at
 
 
-def _stamp_text(colours: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tuple[int, int, int, int]:
+def _stamp_text(colors: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tuple[int, int, int, int]:
     ink = _ink(t)
     th, tw = ink.shape
-    grid_h, grid_w = colours.shape
+    grid_h, grid_w = colors.shape
     x, y = _place_text(t, grid_w, grid_h, tw, th)
     b = t.box
     if x - b < 0 or y - b < 0 or x + tw + b > grid_w or y + th + b > grid_h:
@@ -361,18 +361,18 @@ def _stamp_text(colours: np.ndarray, weights: np.ndarray, t: TextOverlay) -> tup
             f"the text {t.text!r} needs {tw + 2 * b} stitches by {th + 2 * b} rows and doesn't fit "
             "there; make it smaller, move it, or make the chart bigger"
         )
-    region = colours[y - b:y + th + b, x - b:x + tw + b]
-    if t.colour == "auto":
-        ink_colour = 0 if region.mean() >= 0.5 else 1
-    elif t.colour in ("A", "B"):
-        ink_colour = 0 if t.colour == "A" else 1
+    region = colors[y - b:y + th + b, x - b:x + tw + b]
+    if t.color == "auto":
+        ink_color = 0 if region.mean() >= 0.5 else 1
+    elif t.color in ("A", "B"):
+        ink_color = 0 if t.color == "A" else 1
     else:
-        raise ValueError("text colour must be 'A', 'B' or 'auto'")
+        raise ValueError("text color must be 'A', 'B' or 'auto'")
     if b:
-        region[:] = 1 - ink_colour
+        region[:] = 1 - ink_color
         weights[y - b:y + th + b, x - b:x + tw + b] = TEXT_WEIGHT
-    sub = colours[y:y + th, x:x + tw]
-    sub[ink] = ink_colour
+    sub = colors[y:y + th, x:x + tw]
+    sub[ink] = ink_color
     weights[y:y + th, x:x + tw][ink] = TEXT_WEIGHT
     return (x - b, y - b, tw + 2 * b, th + 2 * b)
 
@@ -388,7 +388,7 @@ def make_crochetable(
     """Return the closest grid (by weighted squares changed) that obeys every rule.
 
     Works on all columns at once. For each row the state is whether the
-    previous row's square was "covered" (showing the other colour).
+    previous row's square was "covered" (showing the other color).
     """
     target = np.asarray(cells_bottom_first, dtype=np.int8)
     h, w = target.shape
@@ -443,28 +443,28 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
     thr = opts.threshold if opts.threshold is not None else otsu_threshold(lum)
 
     light = lum >= thr
-    light_colour = opts.light_colour
-    if light_colour == "auto":
+    light_color = opts.light_color
+    if light_color == "auto":
         border = np.concatenate([light[0], light[-1], light[:, 0], light[:, -1]])
-        light_colour = "A" if border.mean() > 0.5 else "B"
-    colours = (light if light_colour == "B" else ~light).astype(np.int8)  # top-first
+        light_color = "A" if border.mean() > 0.5 else "B"
+    colors = (light if light_color == "B" else ~light).astype(np.int8)  # top-first
 
-    suggestion = suggest_colours(rgb, thr)
+    suggestion = suggest_colors(rgb, thr)
     light_hex, dark_hex = (
         (suggestion.background, suggestion.design) if suggestion.light_is_background
         else (suggestion.design, suggestion.background)
     )
-    yarns = (light_hex, dark_hex) if light_colour == "A" else (dark_hex, light_hex)
+    yarns = (light_hex, dark_hex) if light_color == "A" else (dark_hex, light_hex)
 
     if opts.rows is None and rows < MAX_ROWS:
-        # The top row can only show its own colour. If that isn't the colour
+        # The top row can only show its own color. If that isn't the color
         # along the picture's top edge, add one row so it is.
-        top_row_colour = (rows - 1) % 2
-        if round(colours[0].mean()) != top_row_colour:
+        top_row_color = (rows - 1) % 2
+        if round(colors[0].mean()) != top_row_color:
             small = img.resize((opts.width, rows + 1), Image.Resampling.BOX)
             lum = np.asarray(small, dtype=np.uint8)
             light = lum >= thr
-            colours = (light if light_colour == "B" else ~light).astype(np.int8)
+            colors = (light if light_color == "B" else ~light).astype(np.int8)
             rows += 1
     # Squares close to the threshold are cheap to change; clear-cut ones cost more.
     weights = 1.0 + np.abs(lum.astype(float) - thr) / 16.0
@@ -473,27 +473,27 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
     band_at_top = False
     for t in opts.texts:
         if t.placement == "band":
-            old_h = colours.shape[0]
-            colours, weights, box, at = _add_text_band(colours, weights, t)
-            added = colours.shape[0] - old_h
+            old_h = colors.shape[0]
+            colors, weights, box, at = _add_text_band(colors, weights, t)
+            added = colors.shape[0] - old_h
             band_at_top = band_at_top or at == 0
             # text placed earlier that sits below the new band moves down with it
             boxes = [(bx, by + added if by >= at else by, bw, bh) for bx, by, bw, bh in boxes]
         elif t.placement == "overlay":
-            box = _stamp_text(colours, weights, t)
+            box = _stamp_text(colors, weights, t)
         else:
             raise ValueError("text placement must be 'band' or 'overlay'")
         boxes.append(box)
     boxes = tuple(boxes)
 
-    # The top row can only show its own colour. If a band at the top put the
-    # wrong colour there, repeat that row once so the parity lines up.
-    if band_at_top and round(colours[0].mean()) != (colours.shape[0] - 1) % 2 and colours.shape[0] < MAX_ROWS:
-        colours = np.concatenate([colours[:1], colours])
+    # The top row can only show its own color. If a band at the top put the
+    # wrong color there, repeat that row once so the parity lines up.
+    if band_at_top and round(colors[0].mean()) != (colors.shape[0] - 1) % 2 and colors.shape[0] < MAX_ROWS:
+        colors = np.concatenate([colors[:1], colors])
         weights = np.concatenate([weights[:1], weights])
         boxes = tuple((bx, by + 1, bw, bh) for bx, by, bw, bh in boxes)
 
-    target_bf = colours[::-1]
+    target_bf = colors[::-1]
     fixed_bf = make_crochetable(target_bf, weights[::-1], opts.technique)
     diff = np.argwhere(fixed_bf != target_bf)
     changed = tuple(sorted((int(r) + 1, int(c) + 1) for r, c in diff))
@@ -504,5 +504,5 @@ def photo_to_chart(source: str | Path | BinaryIO, opts: PhotoOptions) -> PhotoRe
         changed=changed,
         threshold=thr,
         text_boxes=boxes,
-        colours=yarns,
+        colors=yarns,
     )

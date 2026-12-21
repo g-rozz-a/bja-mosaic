@@ -35,13 +35,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--text", help="lettering to add; use \\n for a new line")
     ap.add_argument("--text-height", type=int, default=14, help="letter height in rows (multiples of 7)")
     ap.add_argument("--text-position", choices=ANCHORS, default="bottom")
-    ap.add_argument("--text-colour", choices=["A", "B", "auto"], default="auto")
+    ap.add_argument("--text-color", choices=["A", "B", "auto"], default="auto")
     ap.add_argument("--text-box", type=int, default=0, help="overlay only: solid box around the text, in stitches")
     ap.add_argument("--text-placement", choices=["band", "overlay"], default="band",
                     help="band (default): add clean rows for the text; overlay: draw on the picture")
-    ap.add_argument("--colours", nargs=2, metavar=("HEX_A", "HEX_B"),
-                    help="preview colours (default: the two main colours of the photo)")
-    ap.add_argument("--names", nargs=2, metavar=("A", "B"), default=["Colour A", "Colour B"])
+    ap.add_argument("--colors", nargs=2, metavar=("HEX_A", "HEX_B"),
+                    help="preview colors (default: the two main colors of the photo)")
+    ap.add_argument("--names", nargs=2, metavar=("A", "B"), default=["Color A", "Color B"])
     ap.add_argument("--out", type=Path, required=True, help="folder for the results")
     args = ap.parse_args(argv)
 
@@ -50,12 +50,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.text:
             texts = (TextOverlay(
                 args.text.replace("\\n", "\n"), height_rows=args.text_height, position=args.text_position,
-                colour=args.text_colour, box=args.text_box, placement=args.text_placement,
+                color=args.text_color, box=args.text_box, placement=args.text_placement,
             ),)
         technique = Technique(args.technique)
         opts = PhotoOptions(
             width=args.width, rows=args.rows, gauge=args.gauge, threshold=args.threshold,
-            light_colour=args.light, technique=technique, texts=texts,
+            light_color=args.light, technique=technique, texts=texts,
         )
         result = photo_to_chart(args.photo, opts)
     except (ValueError, OSError) as exc:
@@ -63,23 +63,23 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     args.out.mkdir(parents=True, exist_ok=True)
-    settings = PatternSettings(technique=technique, colour_names=(args.names[0], args.names[1]))
+    settings = PatternSettings(technique=technique, color_names=(args.names[0], args.names[1]))
     pattern = build_pattern(result.chart, settings)
     (args.out / "chart.txt").write_text("\n".join(result.chart.to_strings()) + "\n", encoding="utf-8")
     (args.out / "pattern.txt").write_text(render_text(pattern), encoding="utf-8")
 
     row_h = 1.0 if args.gauge is None else args.gauge[0] / args.gauge[1]
-    colours = (args.colours[0], args.colours[1]) if args.colours else result.colours
+    colors = (args.colors[0], args.colors[1]) if args.colors else result.colors
     cell = max(3, min(10, 900 // result.chart.width))
-    before = render_chart(result.target, colours, cell, row_h)
-    after = render_chart(result.chart, colours, cell, row_h, marks=result.changed)
+    before = render_chart(result.target, colors, cell, row_h)
+    after = render_chart(result.chart, colors, cell, row_h, marks=result.changed)
     side_by_side(before, after).save(args.out / "preview.png")
     if technique is Technique.REVERSIBLE:
-        render_chart(result.chart.back_view(), colours, cell, row_h).save(args.out / "back.png")
+        render_chart(result.chart.back_view(), colors, cell, row_h).save(args.out / "back.png")
 
     print(
         f"{result.chart.width} stitches x {result.chart.height} rows, threshold {result.threshold}. "
-        f"Suggested yarns: {colours[0]} (A, background) and {colours[1]} (B, design). "
+        f"Suggested yarns: {colors[0]} (A, background) and {colors[1]} (B, design). "
         f"{len(result.changed)} squares adjusted to make it crochetable (marked in preview.png). "
         f"Files written to {args.out}/"
     )

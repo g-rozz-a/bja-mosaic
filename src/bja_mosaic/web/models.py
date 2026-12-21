@@ -20,22 +20,38 @@ class ProjectSettings(BaseModel):
     finishing: Finishing = Finishing.FRINGE
     edge_stitches: int = Field(1, ge=1, le=3)
     left_handed: bool = False
-    colour_names: tuple[str, str] = ("Colour A", "Colour B")
-    colour_hex: tuple[str, str] = ("#1f3a2b", "#f2b233")
+    color_names: tuple[str, str] = ("Color A", "Color B")
+    color_hex: tuple[str, str] = ("#1f3a2b", "#f2b233")
 
-    @field_validator("colour_names")
+    @model_validator(mode="before")
+    @classmethod
+    def _from_older_versions(cls, data):
+        """Read patterns saved before the switch to US spelling ("colour_hex", "Colour A")."""
+        if isinstance(data, dict):
+            data = dict(data)
+            for old, new in (("colour_hex", "color_hex"), ("colour_names", "color_names")):
+                if old in data and new not in data:
+                    data[new] = data.pop(old)
+            names = data.get("color_names")
+            if names:
+                data["color_names"] = [
+                    n.replace("Colour", "Color") if n in ("Colour A", "Colour B") else n for n in names
+                ]
+        return data
+
+    @field_validator("color_names")
     @classmethod
     def _names(cls, v: tuple[str, str]) -> tuple[str, str]:
         cleaned = tuple(n.strip() for n in v)
         if not all(1 <= len(n) <= 30 for n in cleaned):
-            raise ValueError("colour names must be 1 to 30 characters")
+            raise ValueError("color names must be 1 to 30 characters")
         return cleaned  # type: ignore[return-value]
 
-    @field_validator("colour_hex")
+    @field_validator("color_hex")
     @classmethod
     def _hex(cls, v: tuple[str, str]) -> tuple[str, str]:
         if not all(HEX_RE.match(h) for h in v):
-            raise ValueError("colours must look like #rrggbb")
+            raise ValueError("colors must look like #rrggbb")
         return v
 
 
@@ -55,7 +71,7 @@ class Project(BaseModel):
     id: str
     name: str = Field(min_length=1, max_length=80)
     chart: list[str]
-    """Top row first, '.' = Colour A, '#' = Colour B, edge stitches not included."""
+    """Top row first, '.' = Color A, '#' = Color B, edge stitches not included."""
     settings: ProjectSettings = ProjectSettings()
     current_row: int = Field(1, ge=1)
     created: str
@@ -88,3 +104,8 @@ class BlankProject(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     width: int = Field(ge=4, le=MAX_STITCHES)
     rows: int = Field(ge=4, le=MAX_ROWS)
+
+
+class FixRequest(BaseModel):
+    locked: list[tuple[int, int]] = Field(default_factory=list, max_length=240_000)
+    """(row, column) squares to keep if possible: row 1 is the bottom, column 1 the left."""

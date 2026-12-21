@@ -72,7 +72,7 @@ def render(text: str, scale: int = 1, spacing: int = 1, line_gap: int = 2) -> li
     """Render text to a top-first grid of booleans (True = ink).
 
     ``scale`` multiplies every cell; ``spacing`` and ``line_gap`` are in
-    unscaled cells. Lines are separated by newlines and centred.
+    unscaled cells. Lines are separated by newlines and centered.
     """
     if scale < 1:
         raise ValueError("scale must be at least 1")

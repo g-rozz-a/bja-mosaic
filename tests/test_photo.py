@@ -93,16 +93,16 @@ def test_photo_keeps_proportions_and_is_valid():
     assert check(res.chart) == []
 
 
-def test_background_becomes_colour_a_and_top_row_matches():
+def test_background_becomes_color_a_and_top_row_matches():
     res = photo_to_chart(square_photo(), PhotoOptions(width=40))
     assert set(res.chart.cells[0]) == {0}
     assert set(res.chart.cells[-1]) == {0}
     assert res.chart.height % 2 == 1  # top row is an A row
 
 
-def test_light_colour_can_be_forced():
-    res = photo_to_chart(square_photo(), PhotoOptions(width=40, light_colour="B"))
-    # the black block becomes Colour A, the white background Colour B
+def test_light_color_can_be_forced():
+    res = photo_to_chart(square_photo(), PhotoOptions(width=40, light_color="B"))
+    # the black block becomes Color A, the white background Color B
     middle = res.target.cells[res.target.height // 2]
     assert middle[20] == 0 and middle[1] == 1
 
@@ -120,7 +120,7 @@ def test_explicit_rows_crop_to_fit():
 
 def test_text_is_stamped_where_asked():
     blank = png(Image.new("L", (100, 100), 255))
-    t = TextOverlay("HI", height_rows=7, x=5, y=5, colour="B", placement="overlay")
+    t = TextOverlay("HI", height_rows=7, x=5, y=5, color="B", placement="overlay")
     res = photo_to_chart(blank, PhotoOptions(width=40, rows=40, texts=(t,)))
     top_first = res.target.to_strings()
     assert top_first[5][5:16] == "#...#..###."  # top line of H, 1-stitch gap, top line of I
@@ -147,16 +147,16 @@ def busy_photo() -> io.BytesIO:
 
 @pytest.mark.parametrize("position", ["bottom", "top", "center"])
 def test_text_band_adds_clean_rows(position):
-    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B"))
+    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_color="B"))
     t = TextOverlay("HI", height_rows=7, position=position, margin=2)
-    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B", texts=(t,)))
+    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_color="B", texts=(t,)))
     x, y, w, h = res.text_boxes[0]
     assert (w, h) == (11, 7)
     added = res.target.height - plain.target.height
     assert added in (12, 13)  # 7 text rows + 2 + 2 padding, rounded up to even (+1 parity row at top)
     rows = res.target.to_strings()
     band = rows[y - 2:y + h + 2]
-    # outside the letters the band is one solid colour, and the letters are the other
+    # outside the letters the band is one solid color, and the letters are the other
     letters = {row[c] for row in band[2:2 + h] for c in range(x, x + w)}
     border = {ch for row in band[:2] + band[-2:] for ch in row} | {row[c] for row in band for c in range(x)}
     assert len(border) == 1 and letters == {".", "#"}
@@ -164,10 +164,10 @@ def test_text_band_adds_clean_rows(position):
 
 
 def test_text_band_keeps_picture_rows_unchanged():
-    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B"))
+    plain = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_color="B"))
     t = TextOverlay("HI", height_rows=7, position="bottom", margin=2)
-    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_colour="B", texts=(t,)))
-    # bottom band: the picture keeps its rows, on the same colour parity, above the band
+    res = photo_to_chart(busy_photo(), PhotoOptions(width=40, rows=40, light_color="B", texts=(t,)))
+    # bottom band: the picture keeps its rows, on the same color parity, above the band
     assert res.target.to_strings()[:40] == plain.target.to_strings()
     assert res.chart.to_strings()[:39] == plain.chart.to_strings()[:39]
 
@@ -193,7 +193,7 @@ def test_preview_size_and_marks():
     chart = Chart.from_strings(["######", "......", "###.##", "......"])
     img = render_chart(chart, cell=10, marks=((2, 3),))
     assert img.size == (60, 40)
-    # the mark is drawn in the centre of row 2 (second from the bottom), column 3
+    # the mark is drawn in the center of row 2 (second from the bottom), column 3
     assert img.getpixel((25, 25)) == (0xE0, 0x21, 0x8A)
 
 
@@ -201,11 +201,11 @@ def test_band_picks_the_letter_row_that_needs_fewer_fixes():
     from bja_mosaic.photo import _add_text_band, _violations
 
     base = np.zeros((10, 30), dtype=np.int8)
-    for r in range(10):  # a plain, valid background: each row its own colour, bottom row = A
+    for r in range(10):  # a plain, valid background: each row its own color, bottom row = A
         base[9 - r] = r % 2
-    t = TextOverlay("HE", height_rows=7, position="bottom", margin=2, colour="B")
-    colours, _, (x, y, w, h), at = _add_text_band(base.copy(), np.ones(base.shape), t)
-    band = colours[at:]
+    t = TextOverlay("HE", height_rows=7, position="bottom", margin=2, color="B")
+    colors, _, (x, y, w, h), at = _add_text_band(base.copy(), np.ones(base.shape), t)
+    band = colors[at:]
     chosen = _violations(band, 0)
     # the same letters one row up or down
     other_top = (y - at) + (1 if y - at == 2 else -1)
@@ -217,33 +217,33 @@ def test_band_picks_the_letter_row_that_needs_fewer_fixes():
     assert band.shape[0] % 2 == 0
 
 
-def coloured_photo(bg=(200, 30, 40), fg=(250, 240, 220)) -> io.BytesIO:
+def colored_photo(bg=(200, 30, 40), fg=(250, 240, 220)) -> io.BytesIO:
     """A red background with a cream disc."""
     img = Image.new("RGB", (160, 120), bg)
     ImageDraw.Draw(img).ellipse([40, 20, 120, 100], fill=fg)
     return png(img)
 
 
-def close(hex_colour: str, rgb: tuple[int, int, int], tol: int = 24) -> bool:
-    got = [int(hex_colour[i:i + 2], 16) for i in (1, 3, 5)]
+def close(hex_color: str, rgb: tuple[int, int, int], tol: int = 24) -> bool:
+    got = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
     return all(abs(a - b) <= tol for a, b in zip(got, rgb))
 
 
-def test_suggested_colours_come_from_the_photo():
-    from bja_mosaic.photo import load_rgb, suggest_colours
+def test_suggested_colors_come_from_the_photo():
+    from bja_mosaic.photo import load_rgb, suggest_colors
 
-    s = suggest_colours(load_rgb(coloured_photo()))
+    s = suggest_colors(load_rgb(colored_photo()))
     assert close(s.background, (200, 30, 40))  # the red edge is the background
     assert close(s.design, (250, 240, 220))
     assert not s.light_is_background
     assert s.contrast > 3
 
 
-def test_photo_result_colours_follow_the_light_setting():
-    auto = photo_to_chart(coloured_photo(), PhotoOptions(width=40))
-    assert close(auto.colours[0], (200, 30, 40)) and close(auto.colours[1], (250, 240, 220))
-    forced = photo_to_chart(coloured_photo(), PhotoOptions(width=40, light_colour="A"))
-    assert close(forced.colours[0], (250, 240, 220)) and close(forced.colours[1], (200, 30, 40))
+def test_photo_result_colors_follow_the_light_setting():
+    auto = photo_to_chart(colored_photo(), PhotoOptions(width=40))
+    assert close(auto.colors[0], (200, 30, 40)) and close(auto.colors[1], (250, 240, 220))
+    forced = photo_to_chart(colored_photo(), PhotoOptions(width=40, light_color="A"))
+    assert close(forced.colors[0], (250, 240, 220)) and close(forced.colors[1], (200, 30, 40))
 
 
 def test_contrast_ratio():

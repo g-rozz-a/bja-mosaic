@@ -14,10 +14,10 @@ from ..chart import Chart
 from ..instructions import build_pattern
 from ..photo import (
     ANCHORS, PhotoOptions, TextOverlay, contrast_ratio, load_rgb, make_crochetable, photo_to_chart,
-    suggest_colours,
+    suggest_colors,
 )
 from ..settings import PatternSettings, Technique
-from .models import HEX_RE, BlankProject, Project, ProjectSettings, ProjectUpdate
+from .models import HEX_RE, BlankProject, FixRequest, Project, ProjectSettings, ProjectUpdate
 from .security import (
     SECURITY_HEADERS, SESSION_COOKIE, LoginLimiter, Sessions, code_matches, load_or_create_code,
 )
@@ -48,7 +48,7 @@ def pattern_settings(s: ProjectSettings) -> PatternSettings:
     return PatternSettings(
         technique=s.technique, row_method=s.row_method, row_start=s.row_start, foundation=s.foundation,
         finishing=s.finishing, edge_stitches=s.edge_stitches, left_handed=s.left_handed,
-        colour_names=s.colour_names,
+        color_names=s.color_names,
     )
 
 
@@ -149,7 +149,7 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         return [
             {"id": p.id, "name": p.name, "width": len(p.chart[0]), "rows": len(p.chart),
              "current_row": p.current_row, "updated": p.updated, "technique": p.settings.technique,
-             "colour_hex": p.settings.colour_hex, "colour_names": p.settings.colour_names}
+             "color_hex": p.settings.color_hex, "color_names": p.settings.color_names}
             for p in store.list()
         ]
 
@@ -166,16 +166,16 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
             raise HTTPException(413, "That photo is too large (20 MB limit).")
         return data
 
-    @app.post("/api/photo/colours")
-    def photo_colours(
+    @app.post("/api/photo/colors")
+    def photo_colors(
         photo: Annotated[UploadFile, File()],
         threshold: Annotated[int | None, Form(ge=0, le=255)] = None,
         light: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
     ):
-        """Suggest the two yarn colours for a photo. Nothing is stored."""
+        """Suggest the two yarn colors for a photo. Nothing is stored."""
         data = _read_upload(photo)
         try:
-            s = suggest_colours(load_rgb(io.BytesIO(data)), threshold)
+            s = suggest_colors(load_rgb(io.BytesIO(data)), threshold)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         except OSError:
@@ -187,7 +187,7 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
             a_hex, b_hex = dark_hex, light_hex
         else:
             a_hex, b_hex = s.background, s.design
-        return {"colour_a": a_hex, "colour_b": b_hex, "contrast": contrast_ratio(a_hex, b_hex)}
+        return {"color_a": a_hex, "color_b": b_hex, "contrast": contrast_ratio(a_hex, b_hex)}
 
     @app.post("/api/projects/from-photo")
     def new_from_photo(
@@ -203,11 +203,11 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         text: Annotated[str | None, Form(max_length=200)] = None,
         text_height: Annotated[int, Form(ge=7, le=140)] = 14,
         text_position: Annotated[str, Form()] = "bottom",
-        text_colour: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
+        text_color: Annotated[str, Form(pattern="^(A|B|auto)$")] = "auto",
         text_box: Annotated[int, Form(ge=0, le=10)] = 0,
         text_placement: Annotated[str, Form(pattern="^(band|overlay)$")] = "band",
-        colour_a: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
-        colour_b: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
+        color_a: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
+        color_b: Annotated[str | None, Form(pattern=HEX_RE.pattern)] = None,
     ):
         data = _read_upload(photo)
         if text_position not in ANCHORS:
@@ -216,23 +216,23 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         texts = ()
         if text and text.strip():
             texts = (TextOverlay(text.strip().replace("\\n", "\n"), height_rows=text_height,
-                                 position=text_position, colour=text_colour, box=text_box,
+                                 position=text_position, color=text_color, box=text_box,
                                  placement=text_placement),)
         try:
             opts = PhotoOptions(width=width, rows=rows, gauge=gauge, threshold=threshold,
-                                light_colour=light, technique=technique, texts=texts)
+                                light_color=light, technique=technique, texts=texts)
             result = photo_to_chart(io.BytesIO(data), opts)
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         except OSError:
             raise HTTPException(400, "That file couldn't be read as a picture. Try a JPEG or PNG.") from None
         now = store.now()
-        yarns = (colour_a, colour_b) if colour_a and colour_b else result.colours
+        yarns = (color_a, color_b) if color_a and color_b else result.colors
         p = Project(id=store.new_id(), name=name, chart=result.chart.to_strings(),
-                    settings=ProjectSettings(technique=technique, colour_hex=yarns), created=now, updated=now)
+                    settings=ProjectSettings(technique=technique, color_hex=yarns), created=now, updated=now)
         store.save(p)
         return {"project": p, "changed": result.changed, "before": result.target.to_strings(),
-                "threshold": result.threshold, "suggested_colours": result.colours}
+                "threshold": result.threshold, "suggested_colors": result.colors}
 
     @app.get("/api/projects/{project_id}")
     def get_project(project_id: str):
@@ -257,13 +257,18 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
         return Response(status_code=204)
 
     @app.post("/api/projects/{project_id}/fix")
-    def fix_project(project_id: str):
+    def fix_project(project_id: str, body: FixRequest | None = None):
         import numpy as np
 
         p = _get(project_id)
         chart = Chart.from_strings(p.chart)
         before = np.array(chart.cells)
-        fixed = make_crochetable(before, technique=p.settings.technique)
+        weights = np.ones(before.shape)
+        # Squares the person just drew are kept if at all possible; neighbors give way instead.
+        for row, col in (body.locked if body else []):
+            if 1 <= row <= chart.height and 1 <= col <= chart.width:
+                weights[row - 1, col - 1] = 50.0
+        fixed = make_crochetable(before, weights, technique=p.settings.technique)
         changed = sorted((int(r) + 1, int(c) + 1) for r, c in np.argwhere(fixed != before))
         p = p.model_copy(update={"chart": Chart.from_rows(fixed.tolist()).to_strings(), "updated": store.now()})
         store.save(p)
@@ -279,8 +284,10 @@ def create_app(data_dir: Path, access_code: str | None = None) -> FastAPI:
             "ok": pat.ok,
             "problems": [{"row": x.row, "column": x.column, "rule": x.rule, "message": x.message}
                          for x in pat.problems],
-            "rows": [{"number": r.number, "colour": r.colour, "text": r.text,
-                      "stitches": list(r.stitches), "stitch_count": r.stitch_count} for r in pat.rows],
+            "rows": [{"number": r.number, "color": r.color, "text": r.text, "plain": r.plain,
+                      "stitches": list(r.stitches), "stitch_count": r.stitch_count,
+                      "steps": [{"kind": st.kind, "count": st.count, "label": st.label, "plain": st.plain}
+                                for st in r.steps]} for r in pat.rows],
             "notes": list(pat.notes),
             "abbreviations": pat.abbreviations,
             "stitch_guide": pat.stitch_guide,

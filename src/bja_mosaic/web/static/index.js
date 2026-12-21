@@ -16,11 +16,11 @@ async function load() {
     });
     const kind = p.technique === "reversible" ? "reversible" : "standard";
     const canvas = el("canvas", { "aria-hidden": "true" });
-    const dots = el("div", { class: "yarn-dots" }, ...p.colour_hex.map((hex, i) => {
-      const d = el("span", { class: "swatch", title: p.colour_names[i] });
+    const dots = el("div", { class: "yarn-dots" }, ...p.color_hex.map((hex, i) => {
+      const d = el("span", { class: "swatch", title: p.color_names[i] });
       d.style.background = hex;
       return d;
-    }), el("span", { class: "meta", text: p.colour_names.join(" + ") }));
+    }), el("span", { class: "meta", text: p.color_names.join(" + ") }));
     list.append(el("article", { class: "card project" },
       el("a", { class: "thumb", href: `/editor?id=${p.id}`, "aria-label": `Edit ${p.name}` }, canvas),
       el("div", { class: "body" },
@@ -34,22 +34,22 @@ async function load() {
           del))));
     api(`/api/projects/${p.id}`).then((full) => {
       const cell = Math.max(1, Math.min(240 / full.chart[0].length, 190 / full.chart.length));
-      drawChart(canvas, full.chart, full.settings.colour_hex, { cell: Math.max(1, Math.floor(cell)) });
+      drawChart(canvas, full.chart, full.settings.color_hex, { cell: Math.max(1, Math.floor(cell)) });
     }).catch(() => {});
   }
 }
 
-// ----- yarn colours ---------------------------------------------------------------
+// ----- yarn colors ---------------------------------------------------------------
 const pickA = document.getElementById("p-ca");
 const pickB = document.getElementById("p-cb");
 const contrastEl = document.getElementById("contrast");
-let coloursChosen = false;   // only send colours once a photo was analysed or the user picked
+let colorsChosen = false;   // only send colors once a photo was analyzed or the user picked
 
 function showContrast() {
   contrastEl.textContent = contrastMessage(contrastRatio(pickA.value, pickB.value));
 }
 
-async function suggestColours() {
+async function suggestColors() {
   const file = document.getElementById("photo").files[0];
   if (!file) return;
   const data = new FormData();
@@ -57,29 +57,29 @@ async function suggestColours() {
   data.append("light", document.getElementById("p-light").value);
   const thr = document.getElementById("p-thr").value.trim();
   if (thr) data.append("threshold", thr);
-  document.getElementById("yarn-hint").textContent = "Finding the main colours in your photo…";
+  document.getElementById("yarn-hint").textContent = "Finding the main colors in your photo…";
   try {
-    const s = await api("/api/photo/colours", { method: "POST", body: data });
-    pickA.value = s.colour_a;
-    pickB.value = s.colour_b;
-    coloursChosen = true;
+    const s = await api("/api/photo/colors", { method: "POST", body: data });
+    pickA.value = s.color_a;
+    pickB.value = s.color_b;
+    colorsChosen = true;
     document.getElementById("yarn-hint").textContent =
-      "Picked from your photo. Tap a colour to choose any other shade.";
+      "Picked from your photo. Tap a color to choose any other shade.";
     showContrast();
   } catch (e) {
-    document.getElementById("yarn-hint").textContent = "Couldn't read colours from that photo.";
+    document.getElementById("yarn-hint").textContent = "Couldn't read colors from that photo.";
   }
 }
 
-document.getElementById("photo").addEventListener("change", suggestColours);
-document.getElementById("p-light").addEventListener("change", suggestColours);
-document.getElementById("p-thr").addEventListener("change", suggestColours);
+document.getElementById("photo").addEventListener("change", suggestColors);
+document.getElementById("p-light").addEventListener("change", suggestColors);
+document.getElementById("p-thr").addEventListener("change", suggestColors);
 for (const p of [pickA, pickB]) {
-  p.addEventListener("input", () => { coloursChosen = true; showContrast(); });
+  p.addEventListener("input", () => { colorsChosen = true; showContrast(); });
 }
 document.getElementById("p-swap").addEventListener("click", () => {
   [pickA.value, pickB.value] = [pickB.value, pickA.value];
-  coloursChosen = true;
+  colorsChosen = true;
   showContrast();
 });
 showContrast();
@@ -92,7 +92,7 @@ document.getElementById("photo-form").addEventListener("submit", async (ev) => {
   showError(err, null);
   const data = new FormData();
   for (const [k, v] of new FormData(form).entries()) {
-    if ((k === "colour_a" || k === "colour_b") && !coloursChosen) continue;  // let the server pick
+    if ((k === "color_a" || k === "color_b") && !colorsChosen) continue;  // let the server pick
     if (v instanceof File || String(v).trim() !== "") data.append(k, v);
   }
   go.disabled = true;

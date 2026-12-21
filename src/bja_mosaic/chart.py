@@ -2,13 +2,13 @@
 
 Conventions used throughout the package:
 
-* ``cells[r][c]`` is the colour shown at row ``r``, column ``c``.
+* ``cells[r][c]`` is the color shown at row ``r``, column ``c``.
   Row 0 is the bottom row (crocheted first, "Row 1" in the pattern) and
   column 0 is the leftmost column as you look at the front of the work.
-* Colour 0 is the first yarn (Colour A) and colour 1 is the second (Colour B).
-* Rows alternate colours: row 0 is worked in colour 0, row 1 in colour 1, ...
-* A cell showing its own row's colour is "plain". A cell showing the other
-  colour is "covered": the row above has a mosaic double crochet (mdc) there,
+* Color 0 is the first yarn (Color A) and color 1 is the second (Color B).
+* Rows alternate colors: row 0 is worked in color 0, row 1 in color 1, ...
+* A cell showing its own row's color is "plain". A cell showing the other
+  color is "covered": the row above has a mosaic double crochet (mdc) there,
   dropped down in front of it.
 
 So the stitches are fully determined by the picture: row ``r`` has an mdc in
@@ -41,7 +41,7 @@ class Chart:
     def from_strings(cls, rows: list[str], symbols: tuple[str, str] = (".", "#")) -> "Chart":
         """Build a chart from text drawn like a picture: the first string is the TOP row.
 
-        ``symbols[0]`` marks Colour A and ``symbols[1]`` marks Colour B.
+        ``symbols[0]`` marks Color A and ``symbols[1]`` marks Color B.
         """
         lookup = {symbols[0]: 0, symbols[1]: 1}
         parsed = []
@@ -74,12 +74,12 @@ class Chart:
         return len(self.cells)
 
     @staticmethod
-    def row_colour(r: int) -> int:
+    def row_color(r: int) -> int:
         return r % 2
 
     def is_covered(self, r: int, c: int) -> bool:
-        """True when cell (r, c) shows the other row's colour (an mdc from above covers it)."""
-        return self.cells[r][c] != self.row_colour(r)
+        """True when cell (r, c) shows the other row's color (an mdc from above covers it)."""
+        return self.cells[r][c] != self.row_color(r)
 
     def has_mdc(self, r: int, c: int) -> bool:
         """True when row r has a mosaic double crochet in column c."""
@@ -91,7 +91,7 @@ class Chart:
         """The front view including the plain edge stitches on each side."""
         rows = []
         for r, row in enumerate(self.cells):
-            edge = (self.row_colour(r),) * edge_stitches
+            edge = (self.row_color(r),) * edge_stitches
             rows.append(edge + row + edge)
         return Chart(tuple(rows), self.symbols)
 
@@ -100,12 +100,12 @@ class Chart:
 
         Every mdc on the front is paired with an anchored dc in the row above,
         whose back post drops down behind the mdc's row. So on the back, row r
-        shows the other colour exactly where row r itself has an mdc. The
+        shows the other color exactly where row r itself has an mdc. The
         result is mirrored left to right because you are looking from behind.
         """
         rows = []
         for r in range(self.height):
-            own = self.row_colour(r)
+            own = self.row_color(r)
             row = tuple(1 - own if self.has_mdc(r, c) else own for c in range(self.width))
             rows.append(tuple(reversed(row)))
         return Chart(tuple(rows), self.symbols)
